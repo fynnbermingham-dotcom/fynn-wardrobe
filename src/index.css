@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@custom-variant dark {
+  &:where([data-theme=dark], [data-theme=dark] *) { @slot; }
+  @media (prefers-color-scheme: dark) { &:where(:root:not([data-theme=light]) *) { @slot; } }
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0d0d0e);
+  --surface: light-dark(#f3f2ef, #1a1a1c);
+  --ink: light-dark(#111111, #f3f2ee);
+  --muted: light-dark(#6b6a66, #9d9c97);
+  --line: light-dark(#e4e2dd, #2c2c2f);
+  --tile: light-dark(#f1efe9, #18181a);
+  --tile2: light-dark(#e8e5dd, #222225);
+  --warn: light-dark(#d1343a, #ff6b6b);
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: #f5d90a;
+  --color-warn: var(--warn);
+  --font-display: "Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@layer base {
+* { -webkit-tap-highlight-color: transparent; min-width: 0; }
+html { background: var(--bg); }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font-sans); font-size: 16px; line-height: 1.5;
+  overflow-x: clip; -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+.font-display { font-weight: 500; letter-spacing: -0.015em; font-optical-sizing: auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 10px; }
+input[type=range] { accent-color: var(--ink); height: 32px; }
+
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Lookbook tile: soft studio sweep behind each garment */
+.card-tile {
+  background:
+    radial-gradient(120% 80% at 50% 30%, var(--tile) 0%, var(--tile2) 100%);
+}
+
+.select-chevron {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* scanning shimmer while analysing */
+.scan {
+  background: linear-gradient(180deg, transparent 0%, rgb(245 217 10 / .55) 50%, transparent 100%);
+  background-size: 100% 40%; background-repeat: no-repeat;
+  animation: scan 1.2s ease-in-out infinite;
+}
+@keyframes scan { 0% { background-position: 0 -40%; } 100% { background-position: 0 140%; } }
+
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes sheet { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes reel { 0% { transform: translateY(-30%); opacity: .3; } 100% { transform: translateY(30%); opacity: .9; } }
+@keyframes land { 0% { transform: translateY(-14%) scale(.96); } 60% { transform: translateY(3%) scale(1.01); } 100% { transform: none; } }
+.animate-rise { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
+.animate-sheet { animation: sheet .32s cubic-bezier(.2,.8,.2,1) both; }
+.animate-fade { animation: fade .2s ease both; }
+.animate-reel { animation: reel .07s linear infinite; }
+.animate-land { animation: land .42s cubic-bezier(.2,.9,.3,1.2) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
