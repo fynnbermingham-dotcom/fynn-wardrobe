@@ -1,0 +1,73 @@
+{
+  "_comment": "Zero-shot labels for Marqo-FashionSigLIP. Each class's text embedding is the normalised mean of its prompts (prompt ensembling), computed at build time by build.py. No colour words in prompts, so colour does not sway the type.",
+  "templates": ["a photo of {}", "{}", "a product photo of {}"],
+  "groups": {
+    "type": {
+      "top/t-shirt": ["a t-shirt", "a crew neck t-shirt", "a short sleeve tee"],
+      "top/polo": ["a polo shirt", "a short sleeve polo shirt with a collar and button placket", "a pique polo shirt"],
+      "top/shirt": ["a button-up shirt", "a dress shirt", "an oxford shirt", "a flannel shirt"],
+      "top/sweater": ["a sweater", "a knitted jumper", "a crewneck sweatshirt", "a pullover"],
+      "top/hoodie": ["a hoodie", "a hooded sweatshirt", "a zip-up hoodie"],
+      "top/blouse": ["a blouse", "a women's blouse"],
+      "top/tank top": ["a tank top", "a sleeveless top", "a camisole"],
+      "bottom/jeans": ["jeans", "denim jeans"],
+      "bottom/trousers": ["trousers", "chinos", "dress pants", "cargo pants"],
+      "bottom/shorts": ["shorts", "denim shorts", "chino shorts"],
+      "bottom/skirt": ["a skirt", "a mini skirt", "a midi skirt"],
+      "bottom/joggers": ["joggers", "sweatpants", "track pants"],
+      "onepiece/dress": ["a dress", "a summer dress", "an evening dress"],
+      "onepiece/jumpsuit": ["a jumpsuit", "a playsuit", "overalls"],
+      "outerwear/jacket": ["a jacket", "a denim jacket", "a bomber jacket", "a puffer jacket", "a leather jacket"],
+      "outerwear/coat": ["a coat", "a trench coat", "a wool overcoat", "a parka"],
+      "outerwear/blazer": ["a blazer", "a suit jacket"],
+      "outerwear/cardigan": ["a cardigan", "a button-up knitted cardigan"],
+      "outerwear/vest": ["a vest", "a gilet", "a puffer vest", "a waistcoat"],
+      "footwear/sneakers": ["sneakers", "trainers", "running shoes"],
+      "footwear/boots": ["boots", "ankle boots", "chelsea boots"],
+      "footwear/loafers": ["loafers", "leather dress shoes", "brogues"],
+      "footwear/heels": ["high heels", "pumps"],
+      "footwear/sandals": ["sandals", "slides", "flip flops"],
+      "accessory/bag": ["a bag", "a handbag", "a backpack", "a tote bag"],
+      "accessory/hat": ["a hat", "a baseball cap", "a beanie"],
+      "accessory/belt": ["a belt", "a leather belt"],
+      "accessory/scarf": ["a scarf"],
+      "accessory/sunglasses": ["sunglasses"],
+      "accessory/jewelry": ["jewelry", "a necklace", "a wristwatch", "a bracelet"]
+    },
+    "sleeve": {
+      "short": ["a short sleeve top", "a garment with short sleeves"],
+      "long": ["a long sleeve top", "a garment with long sleeves"],
+      "sleeveless": ["a sleeveless top", "a garment without sleeves"]
+    },
+    "neckline": {
+      "crew": ["a top with a crew neck", "a round neckline"],
+      "v-neck": ["a top with a v-neck", "a v neckline"],
+      "collared": ["a top with a collar", "a collared neckline"],
+      "hooded": ["a top with a hood", "a hooded top"],
+      "turtleneck": ["a turtleneck top", "a roll neck"]
+    },
+    "pattern": {
+      "solid": ["a plain solid colour garment", "a garment without pattern"],
+      "striped": ["a striped garment", "a garment with stripes"],
+      "plaid": ["a plaid garment", "a checked garment"],
+      "floral": ["a floral print garment"],
+      "graphic": ["a garment with a graphic print", "a garment with a large logo"],
+      "polka-dot": ["a polka dot garment"],
+      "camo": ["a camouflage print garment"],
+      "animal": ["a leopard print garment", "an animal print garment"],
+      "knit": ["a chunky knit garment", "a cable knit garment"],
+      "denim": ["a denim garment"],
+      "leather": ["a leather garment"]
+    }
+  },
+  "eval": {
+    "Polo_shirts": "top/polo",
+    "Hoodies": "top/hoodie",
+    "T-shirts": "top/t-shirt",
+    "Sweatshirts": "top/sweater",
+    "Dress_shirts": "top/shirt",
+    "Jeans": "bottom/jeans",
+    "Cardigans": "outerwear/cardigan",
+    "Sneakers": "footwear/sneakers"
+  }
+}
