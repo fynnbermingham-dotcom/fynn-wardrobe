@@ -12,7 +12,7 @@ huggingface.co).
 Writes public/ml/fashion/{vision.onnx,labels.json} and scripts/fashion/report.md.
 A failure is written into the report too (the workflow commits it either way).
 """
-import base64, io, json, os, re, string, sys, time, traceback, urllib.parse, urllib.request
+import base64, io, json, os, sys, time, traceback, urllib.parse, urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -32,12 +32,6 @@ def log(*a):
     REPORT.append(s)
 
 
-def canonicalize(t: str) -> str:
-    # open_clip's SigLIP tokenizer uses clean="canonicalize": strip punctuation, lowercase, squash spaces
-    t = t.translate(str.maketrans("", "", string.punctuation)).lower()
-    return re.sub(r"\s+", " ", t).strip()
-
-
 def norm(x):
     x = np.asarray(x, dtype=np.float32)
     return x / np.linalg.norm(x, axis=-1, keepdims=True)
@@ -55,7 +49,6 @@ def preprocess(img):
 def main():
     from huggingface_hub import hf_hub_download, list_repo_files
     import onnxruntime as ort
-    from tokenizers import Tokenizer
 
     files = list_repo_files(REPO)
     log("## Repo files", "", "```", *files, "```", "")
@@ -67,14 +60,15 @@ def main():
             txt = Path(dl(f)).read_text()
             log(f"### {f}", "", "```json", txt[:2500], "```", "")
 
-    # ---- tokenizer
-    tok = Tokenizer.from_file(dl("tokenizer.json"))
-    ctx = 64
-    pad_id = tok.token_to_id("</s>") if tok.token_to_id("<pad>") is None else tok.token_to_id("<pad>")
-    tok.enable_truncation(ctx)
-    tok.enable_padding(length=ctx, pad_id=pad_id if pad_id is not None else 1)
-    sample = tok.encode(canonicalize("a photo of a polo shirt"))
-    log(f"Tokenizer sample ids: {sample.ids[:16]} ... pad_id={pad_id}")
+    # ---- official model (tokenizer + reference embeddings)
+    import torch, open_clip
+    from PIL import Image
+    model, _, ocpre = open_clip.create_model_and_transforms("hf-hub:" + REPO)
+    octok = open_clip.get_tokenizer("hf-hub:" + REPO)
+    model.eval()
+    log(f"open_clip preprocess: {ocpre}")
+    log(f"open_clip logit_scale={float(model.logit_scale.exp()):.3f} logit_bias={float(getattr(model, 'logit_bias', torch.tensor(0.0))):.3f}")
+    log(f"open_clip token ids: {octok(['a photo of a polo shirt'])[0][:16].tolist()}")
 
     # ---- text model (fp32 if present, for exact label vectors)
     onnx_files = [f for f in files if f.startswith("onnx/") and f.endswith(".onnx")]
@@ -85,13 +79,13 @@ def main():
     log(f"Text model: {text_name}; inputs {[ (i.name, i.shape, i.type) for i in tsess.get_inputs()]}; outputs {[ (o.name, o.shape) for o in tsess.get_outputs()]}")
 
     def run_text(texts, out_name=None):
-        enc = [tok.encode(canonicalize(t)) for t in texts]
+        ids = octok(texts).numpy().astype(np.int64)  # exact same tokenisation as the official model
         feeds = {}
         for i in tsess.get_inputs():
             if "input_ids" in i.name:
-                feeds[i.name] = np.array([e.ids for e in enc], dtype=np.int64)
+                feeds[i.name] = ids
             elif "attention" in i.name:
-                feeds[i.name] = np.array([e.attention_mask for e in enc], dtype=np.int64)
+                feeds[i.name] = np.ones_like(ids)  # SigLIP's text tower is trained without a padding mask
         outs = tsess.run(None, feeds)
         named = {o.name: v for o, v in zip(tsess.get_outputs(), outs)}
         return named if out_name is None else named[out_name]
@@ -111,15 +105,6 @@ def main():
         outs = sess.run(None, {vin: x})
         return {o.name: v for o, v in zip(sess.get_outputs(), outs)}
 
-    # ---- official reference via open_clip
-    import torch, open_clip
-    from PIL import Image
-    model, _, ocpre = open_clip.create_model_and_transforms("hf-hub:" + REPO)
-    octok = open_clip.get_tokenizer("hf-hub:" + REPO)
-    model.eval()
-    log(f"open_clip preprocess: {ocpre}")
-    log(f"open_clip logit_scale={float(model.logit_scale.exp()):.3f} logit_bias={float(getattr(model, 'logit_bias', torch.tensor(0.0))):.3f}")
-
     probe_texts = ["a photo of a polo shirt", "a hoodie", "a t-shirt", "denim jeans"]
     with torch.no_grad():
         ref_t = norm(model.encode_text(octok(probe_texts)).numpy())
@@ -133,8 +118,6 @@ def main():
                 best_t, best_cos = k, c
     if best_cos < 0.98:
         raise RuntimeError(f"ONNX text embeddings don't match open_clip (best {best_t} {best_cos:.4f})")
-    # also compare token ids
-    log(f"open_clip token ids: {octok(['a photo of a polo shirt'])[0][:16].tolist()}")
 
     # ---- eval images from Wikimedia Commons
     labels = json.loads((HERE / "labels.json").read_text())
@@ -242,8 +225,33 @@ def main():
         correct += ok; top3 += truth in t3
         per.setdefault(cat, [0, 0]); per[cat][0] += ok; per[cat][1] += 1
         lines.append(f"| {cat} | {title[5:60]} | {truth} | " + ", ".join(f"{type_keys[i]} {p[i]:.2f}" for i in order) + " |")
+    # ---- same photos through the app's current classifier (EfficientNet-Lite0 + imagenet-map.json)
+    try:
+        import mediapipe as mp
+        from mediapipe.tasks.python import vision as mpv, BaseOptions
+        imap = json.loads((ROOT / "src" / "lib" / "imagenet-map.json").read_text())["map"]
+        clf = mpv.ImageClassifier.create_from_options(mpv.ImageClassifierOptions(
+            base_options=BaseOptions(model_asset_path=str(ROOT / "public" / "ml" / "efficientnet_lite0_int8.tflite")),
+            max_results=12, score_threshold=0.005))
+        old_ok = old_answered = 0
+        for cat, truth, title, im in imgs:
+            r = clf.classify(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.asarray(im)))
+            acc = {}
+            for c in r.classifications[0].categories:
+                m = imap.get(c.category_name) or imap.get(c.category_name.lower())
+                if m:
+                    acc[m[0] + "/" + m[1]] = acc.get(m[0] + "/" + m[1], 0) + c.score * m[2]
+            best = max(acc.items(), key=lambda kv: kv[1]) if acc else None
+            if best and best[1] >= 0.12:
+                old_answered += 1
+                old_ok += best[0] == truth
+        log(f"Current ImageNet classifier on the same photos: correct {old_ok}/{len(imgs)}, "
+            f"confident answer on {old_answered}/{len(imgs)} (otherwise the app falls back to shape guesses)")
+    except Exception as e:
+        log(f"ImageNet comparison skipped: {e}")
+
     if imgs:
-        log(f"Top-1 {correct}/{len(imgs)} = {correct/len(imgs):.2%}; top-3 {top3}/{len(imgs)} = {top3/len(imgs):.2%}")
+        log(f"FashionSigLIP top-1 {correct}/{len(imgs)} = {correct/len(imgs):.2%}; top-3 {top3}/{len(imgs)} = {top3/len(imgs):.2%}")
         log("Per category: " + "; ".join(f"{k} {v[0]}/{v[1]}" for k, v in per.items()))
     REPORT.extend(lines)
 

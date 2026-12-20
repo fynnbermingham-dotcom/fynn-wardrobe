@@ -26,7 +26,7 @@ jobs:
       - name: Install
         run: |
           pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet open_clip_torch timm onnxruntime tokenizers huggingface_hub pillow numpy sentencepiece
+          pip install --quiet open_clip_torch timm onnxruntime huggingface_hub pillow numpy sentencepiece mediapipe
       - name: Build
         id: build
         continue-on-error: true
