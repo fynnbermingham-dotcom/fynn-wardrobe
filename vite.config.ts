@@ -33,6 +33,8 @@ export default defineConfig(({ mode }) => ({
       },
     },
   ],
+  // ONNX Runtime Web finds its .wasm next to its own module; dependency pre-bundling would break that in dev
+  optimizeDeps: { exclude: ["onnxruntime-web"] },
   define: { __SINGLE__: JSON.stringify(mode === "single") },
   build: { outDir: mode === "single" ? "dist-single" : "dist" },
 }));

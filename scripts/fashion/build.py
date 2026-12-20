@@ -158,6 +158,7 @@ def main():
             if n >= 10:
                 break
     log(f"Eval images: {len(imgs)}")
+    SAMPLES.mkdir(parents=True, exist_ok=True)
     (SAMPLES / "credits.json").write_text(json.dumps(CREDITS, indent=1))
 
     # vision output choice: compare against open_clip encode_image on the official preprocessing

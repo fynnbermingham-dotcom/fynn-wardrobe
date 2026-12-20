@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 
-declare const __SINGLE__: boolean;
+
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

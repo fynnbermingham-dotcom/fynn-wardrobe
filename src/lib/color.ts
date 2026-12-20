@@ -77,6 +77,7 @@ const NAMED: [string, string, ColorFamily][] = [
   ["Heather grey", "#9a9ca0", "grey"],
   ["Light grey", "#c9cacc", "grey"],
   ["Optic white", "#f7f7f5", "white"],
+  ["Off-white", "#e9e9e7", "white"],
   ["Ivory", "#f1ead9", "white"],
   ["Ecru", "#e4dcc6", "beige"],
   ["Oatmeal", "#d6c9ad", "beige"],
@@ -138,6 +139,7 @@ export function nameColor(hex: string): { name: string; family: ColorFamily; hex
   for (const n of NAMED_RGB) {
     if (n.family === "metallic") continue; // metallics can't be detected from flat color
     if (achromatic && !["black", "white", "grey"].includes(n.family)) continue;
+    if (achromatic && c < 0.012 && chroma(n.lab) > 0.02) continue; // a truly neutral white isn't a warm Ivory
     // weight lightness a little less: shading changes L more than hue
     const d = Math.hypot((lab[0] - n.lab[0]) * 0.8, lab[1] - n.lab[1], lab[2] - n.lab[2]);
     if (d < bd) { bd = d; best = n; }
@@ -177,7 +179,7 @@ export function buildColorCode(dominantHex: string, accentHexes: string[] = []):
 /**
  * K-means palette extraction in OKLab from RGBA pixel data. Transparent pixels (removed
  * background) are ignored. Clusters that are the same hue/chroma but differ only in lightness
- * (the shadowed and lit sides of one fabric) are merged into the larger one, so folds and
+ * (the shadowed and lit sides of one fabric) are merged (for neutrals the lit side wins), so folds and
  * shadows don't show up as separate "colors".
  */
 export function extractPalette(data: Uint8ClampedArray, k = 6, maxSamples = 7000): { hex: string; weight: number }[] {
@@ -228,12 +230,18 @@ export function extractPalette(data: Uint8ClampedArray, k = 6, maxSamples = 7000
       if (deltaE(m.lab, c.lab) < 6) return true;
       // shading: similar hue & chroma, lightness within 0.22, both clearly chromatic
       if (mc > 0.04 && cc > 0.04 && dAB < 0.035 && dL < 0.22) return true;
-      // neutral shading (grey fabric in shadow) but keep big black/white separations
-      if (mc < 0.03 && cc < 0.03 && dL < 0.12) return true;
+      // neutral shading: folds and the shadowed side of white/grey/black fabric. A shadow on
+      // white fabric can be 0.2 darker in OKLab L; black-vs-white stays well apart (~0.7).
+      if (mc < 0.03 && cc < 0.03 && dL < 0.25) return true;
       return false;
     });
-    if (near) near.weight += c.weight; // keep the larger cluster's color
-    else merged.push({ lab: [...c.lab] as Lab, weight: c.weight });
+    if (near) {
+      // Shading only ever darkens, so for neutrals the lit side is the true fabric colour:
+      // take the lighter cluster when it holds a fair share. Otherwise keep the larger one.
+      const neutral = chroma(near.lab) < 0.03 && cc < 0.03;
+      if (neutral && c.lab[0] > near.lab[0] && c.weight >= 0.3 * (near.weight + c.weight)) near.lab = [...c.lab] as Lab;
+      near.weight += c.weight;
+    } else merged.push({ lab: [...c.lab] as Lab, weight: c.weight });
   }
   return merged.sort((a, b) => b.weight - a.weight).map((m) => ({ hex: rgbToHex(oklabToRgb(m.lab)), weight: m.weight }));
 }
@@ -251,4 +259,43 @@ export function shade(hex: string, amt: number): string {
   const [r, g, b] = hexToRgb(hex);
   const f = (v: number) => (amt < 0 ? v * (1 + amt) : v + (255 - v) * amt);
   return rgbToHex([f(r), f(g), f(b)]);
+}
+
+const NEUTRAL_LADDER = ["Optic white", "Off-white", "Light grey", "Heather grey", "Graphite", "Charcoal", "Jet black"];
+
+export interface ColourOption { hex: string; name: string; current: boolean }
+
+/**
+ * One-tap colour fixes for a draft. For whites, greys and blacks (where lighting fools the
+ * camera most) offer the measured colour plus the next lighter and darker neutral. Otherwise
+ * offer the measured accents, in case the wrong part of the garment came out on top.
+ */
+export function colourOptions(code: ColorCode): ColourOption[] {
+  const dom = code.dominant;
+  const cur: ColourOption = { hex: dom.hex, name: dom.name, current: true };
+  let i = NEUTRAL_LADDER.indexOf(dom.name);
+  if (i < 0 && ["white", "grey", "black"].includes(dom.family)) {
+    const L = rgbToOklab(hexToRgb(dom.hex))[0];
+    let bd = Infinity;
+    NEUTRAL_LADDER.forEach((n, k) => { const d = Math.abs(NAMED_RGB.find((x) => x.name === n)!.lab[0] - L); if (d < bd) { bd = d; i = k; } });
+  }
+  if (i >= 0) {
+    const opt = (k: number): ColourOption | null => {
+      const n = NAMED_RGB.find((x) => x.name === NEUTRAL_LADDER[k]);
+      return n && n.name !== dom.name ? { hex: n.hex, name: n.name, current: false } : null;
+    };
+    // a measured "Ivory" or "Light grey" is very often a white: always offer Optic white there
+    if (i === 0) return [cur, opt(1), opt(2)].filter((o): o is ColourOption => !!o);
+    const lighter = i <= 2 ? opt(0) : opt(i - 1);
+    return [lighter, cur, opt(i + 1)].filter((o): o is ColourOption => !!o);
+  }
+  return [cur, ...code.accents.slice(0, 2).map((a) => ({ hex: a.hex, name: a.name, current: false }))];
+}
+
+/** Recolour a garment code with a new dominant colour, keeping the other colours as accents. */
+export function withDominant(code: ColorCode, hex: string, fromAccent: boolean): ColorCode {
+  const accents = fromAccent
+    ? [code.dominant.hex, ...code.accents.map((a) => a.hex).filter((h) => h.toLowerCase() !== hex.toLowerCase())]
+    : code.accents.map((a) => a.hex);
+  return buildColorCode(hex, accents);
 }

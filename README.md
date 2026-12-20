@@ -37,13 +37,18 @@ Fynn now works well without any key. Everything below runs in the browser; photo
 | Feature | How | Size / licence |
 |---|---|---|
 | Cut-out | MediaPipe Interactive Segmenter v2 ("MagicTouch") from one auto tap on the garment; **Fix cutout** lets you tap to keep or remove parts | `public/ml/interactive_segmentation.task`, 30.5 MB, Apache-2.0 |
-| Category | MediaPipe Image Classifier, EfficientNet-Lite0 int8 (ImageNet). Clothing classes (jeans, jersey, cardigan, trench coat, running shoe, loafer, purse, sunglasses...) are mapped onto Fynn's categories in `src/lib/vision.ts` and fused with the silhouette heuristics | `public/ml/efficientnet_lite0_int8.tflite`, 5.4 MB, Apache-2.0 |
+| Garment type, sleeves, prints | **Marqo-FashionSigLIP** zero-shot: the photo is compared with text labels (`scripts/fashion/labels.json`: polo, t-shirt, hoodie, sweater, shirt... 30 types, plus sleeve, neckline and pattern). Label embeddings are computed at build time, so phones only load the image encoder. Runs with ONNX Runtime Web (WASM). Top 3 types and nearby colours are shown as one-tap fixes | `public/ml/fashion/vision.onnx` (4-bit, 55 MB) + `labels.json`, Apache-2.0 |
+| Category fallback | MediaPipe Image Classifier, EfficientNet-Lite0 int8 (ImageNet), used only if the fashion model can't load. Classes mapped in `src/lib/imagenet-map.json` (ImageNet has no polo or hoodie) | `public/ml/efficientnet_lite0_int8.tflite`, 5.4 MB, Apache-2.0 |
 | Runtime | `@mediapipe/tasks-vision` WASM, served from the app's own origin and cached by the service worker | `public/ml/wasm/`, 14.8 MB |
 | Colors | k-means in OKLab, shade-merging so folds and shadows don't become extra colors, light white-balance against a neutral backdrop, OKLab color naming | code only |
 | Stripes / checks | autocorrelation of the luminance profile down and across the garment | code only |
 | Camera coach | live sharpness (Laplacian variance), exposure and steadiness checks ~5×/s, green/yellow/red guide, optional auto-capture when steady, torch toggle where supported, blur/dark warnings on uploaded photos | code only |
 
-Models load lazily (about 50 MB once, then offline). Turn them off in **AI & data** for slow connections; the quick heuristics remain. If the model files aren't served (for example in the claude.ai preview, which can't host `.task`/`.tflite` files), the app falls back within a second.
+Models load lazily (about 120 MB once, then offline). Turn them off in **AI & data** for slow connections; the quick heuristics remain. 
+
+**Updating the fashion model.** `.github/workflows/fashion-model.yml` downloads the model from Hugging Face, computes the label embeddings with the official tokenizer, checks the ONNX outputs against the reference open_clip model, picks the smallest quantised encoder that still matches, runs a zero-shot check on Wikimedia Commons photos (compared with the ImageNet classifier) and commits the files plus `scripts/fashion/report.md`. It runs when `scripts/fashion/labels.json` or `build.py` change. Sample photos for local tests are in `scripts/fashion/samples/` (credits in `credits.json`).
+
+If the model files aren't served (for example in the claude.ai preview, which can't host `.task`/`.tflite` files), the app falls back within a second.
 
 To refresh the models:
 

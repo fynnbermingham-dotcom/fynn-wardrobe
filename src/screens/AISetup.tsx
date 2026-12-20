@@ -104,7 +104,7 @@ export function AISetup({ theme, setTheme }: { theme: ThemePref; setTheme: (t: T
         )}
         {ai.provider === "gemini" && (
           <div className="mt-5 space-y-4">
-            <Field label="Gemini API key" hint={<>Create one in <a className="underline" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>. Stored only in this browser and sent only to generativelanguage.googleapis.com.</>}>
+            <Field label="Gemini API key" hint={<>Create one in <a className="underline" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>. Stored only in this browser and sent only to generativelanguage.googleapis.com. A free key works: Google gives each key a small daily allowance (Flash-Lite models allow the most photos), and when it runs out Fynn tags on-device instead. A Gemini app subscription (Google AI Pro) does not include an API key.</>}>
               <KeyInput value={ai.geminiKey} onChange={(v) => setAI({ geminiKey: v })} show={show} setShow={setShow} placeholder="AIza…" />
             </Field>
             <Field label="Model" hint="Any vision-capable Gemini model. Test the key to load the list your account can use.">
@@ -127,8 +127,8 @@ export function AISetup({ theme, setTheme }: { theme: ThemePref; setTheme: (t: T
         )}
         <div className="mt-5 border-t border-line pt-3">
           <Toggle on={ai.removeBackground} onChange={(v) => setAI({ removeBackground: v })} label="Remove background and frame new photos" />
-          <div className="mt-2"><Toggle on={ai.onDeviceModels !== false} onChange={(v) => setAI({ onDeviceModels: v })} label="Use on-device AI models (no key, about 50 MB downloaded once)" /></div>
-          <p className="text-[13px] text-muted mt-1.5">Cuts the garment out with a tap-to-select segmenter and recognises jeans, sneakers, coats, bags and more, right on your phone. Photos never leave the device. Turn off on slow connections to use quick color and shape heuristics only.</p>
+          <div className="mt-2"><Toggle on={ai.onDeviceModels !== false} onChange={(v) => setAI({ onDeviceModels: v })} label="Use on-device AI models (no key, about 120 MB downloaded once)" /></div>
+          <p className="text-[13px] text-muted mt-1.5">Cuts the garment out with a tap-to-select segmenter and recognises the garment type (polo, t-shirt, hoodie, jeans, sneakers and 25 more), sleeves and prints with a fashion-trained model, right on your phone. Photos never leave the device. Turn off on slow connections to use quick color and shape heuristics only.</p>
         </div>
       </section>
 
