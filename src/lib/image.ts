@@ -1,6 +1,7 @@
 import { chroma, colorDistance, extractPalette, hexToRgb, rgbToOklab, type RGB } from "./color";
 import { classify, segmentAt, type ClassScore, type TapPoint } from "./ml";
 import { photoCheck, type Verdict } from "./quality";
+import type { FashionResult } from "./fashion";
 
 export interface ProcessedImage {
   /** Final framed square image (PNG data URL, transparent bg if removed) */
@@ -25,10 +26,14 @@ export interface ProcessedImage {
   periodicity?: { rows: number; cols: number };
   /** ImageNet labels from the on-device classifier, if it ran */
   classes?: ClassScore[] | null;
+  /** FashionSigLIP zero-shot scores (type, sleeve, neckline, pattern), when the model is available */
+  fashion?: FashionResult | null;
   /** Post-capture quality check */
   quality?: Verdict;
   /** A neutral backdrop with a color cast was used to correct the palette */
   whiteBalanced?: boolean;
+  /** linear exposure gain applied to the colours (1 = none) */
+  exposureGain?: number;
 }
 
 export interface ProcessOptions {
@@ -38,6 +43,8 @@ export interface ProcessOptions {
   /** user tap points for the segmenter; auto if omitted */
   taps?: TapPoint[];
   outSize?: number;
+  /** use the fashion model for the type (default true when models are on) */
+  fashion?: boolean;
 }
 
 export function readFileAsDataUrl(file: Blob): Promise<string> {
@@ -126,20 +133,65 @@ function borderStats(data: Uint8ClampedArray, w: number, h: number) {
   return [med(0), med(1), med(2)] as RGB;
 }
 
+const toLin = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const toSrgb = (l: number) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055);
+const luma = (p: RGB) => 0.2126 * toLin(p[0]) + 0.7152 * toLin(p[1]) + 0.0722 * toLin(p[2]);
+
+export interface ColourCorrection {
+  /** per-channel 256-entry lookup tables (sRGB in, sRGB out) */
+  lut: [Uint8ClampedArray, Uint8ClampedArray, Uint8ClampedArray];
+  whiteBalanced: boolean;
+  /** linear-light exposure gain applied (1 = none) */
+  exposure: number;
+}
+
 /**
- * If the backdrop is a light, nearly neutral surface (white sheet, wall, light floor) with a
- * slight color cast from indoor lighting, compute per-channel gains that make it neutral.
- * Strongly colored backdrops (a beige carpet, a blue bedspread) are left alone so we don't
- * shift the garment's real color.
+ * Colour correction against the backdrop, done in linear light.
+ *
+ * - White balance: if the backdrop is a light, nearly neutral surface (white sheet, wall) with a
+ *   slight cast from indoor lighting, scale the channels so it becomes neutral (full strength,
+ *   capped at +-15%). Strongly coloured backdrops are left alone.
+ * - Exposure: phone cameras meter for mid-grey, so a white shirt on a white sheet comes out
+ *   dull grey. If the backdrop is light and neutral AND the garment is not brighter than it
+ *   (so the backdrop really can serve as the white reference), brighten until the backdrop
+ *   reads as a white sheet. Capped at 1.6x linear (about +25% in sRGB) so a light-grey
+ *   bedspread can't turn a grey garment white.
  */
-function whiteBalanceGains(bg: RGB): [number, number, number] | null {
+export function colourCorrection(bg: RGB, garmentP95: number | null): ColourCorrection | null {
   const lab = rgbToOklab(bg);
   const c = chroma(lab);
-  if (lab[0] < 0.6 || c < 0.008 || c > 0.035) return null;
-  const m = (bg[0] + bg[1] + bg[2]) / 3;
-  // half-strength correction: the garment usually catches less of the cast than a big pale surface
-  const g = bg.map((v) => Math.max(0.92, Math.min(1.08, 1 + (m / Math.max(1, v) - 1) * 0.5))) as [number, number, number];
-  return g;
+  if (lab[0] < 0.6 || c > 0.035) return null;
+  const lin = bg.map(toLin) as [number, number, number];
+  const m = (lin[0] + lin[1] + lin[2]) / 3;
+  const wb = c >= 0.008;
+  const g = lin.map((v) => (wb ? Math.max(0.85, Math.min(1.15, m / Math.max(1e-4, v))) : 1)) as [number, number, number];
+  // exposure: target backdrop luminance of a typical white sheet (~sRGB 225 -> linear 0.75)
+  let exposure = 1;
+  const bgY = luma(bg);
+  const garmentBrighter = garmentP95 != null && garmentP95 > bgY * 1.25;
+  if (lab[0] >= 0.78 && !garmentBrighter) exposure = Math.max(1, Math.min(1.6, 0.75 / Math.max(1e-4, bgY)));
+  if (!wb && exposure < 1.02) return null;
+  const lut = g.map((gc) => {
+    const t = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++) t[v] = Math.round(toSrgb(Math.min(1, toLin(v) * gc * exposure)));
+    return t;
+  }) as ColourCorrection["lut"];
+  return { lut, whiteBalanced: wb, exposure };
+}
+
+/** 95th percentile linear luminance of opaque pixels (alpha > 200) */
+export function brightLuma(d: Uint8ClampedArray): number | null {
+  const hist = new Uint32Array(256);
+  let n = 0;
+  for (let i = 0; i < d.length; i += 16) {
+    if (d[i + 3] < 200) continue;
+    const y = 0.2126 * toLin(d[i]) + 0.7152 * toLin(d[i + 1]) + 0.0722 * toLin(d[i + 2]);
+    hist[Math.min(255, Math.round(y * 255))]++; n++;
+  }
+  if (n < 50) return null;
+  let acc = 0;
+  for (let b = 0; b < 256; b++) { acc += hist[b]; if (acc >= n * 0.95) return b / 255; }
+  return 1;
 }
 
 /**
@@ -278,20 +330,17 @@ export async function processGarmentImage(src: string, optsOrRemove: ProcessOpti
   const bw = Math.max(1, x1 - x0 + 1), bh = Math.max(1, y1 - y0 + 1);
   ctx.putImageData(id, 0, 0);
 
-  // palette from garment pixels only (when not removed, sample the center 60%), white-balanced against a neutral backdrop
-  const gains = whiteBalanceGains(bgColor);
-  const balanced = (d: Uint8ClampedArray) => {
-    if (!gains) return d;
+  // palette from garment pixels only (when not removed, sample the center 60%), corrected against a neutral backdrop
+  const garmentPx = removed ? data : ctx.getImageData(Math.round(w * 0.2), Math.round(h * 0.2), Math.round(w * 0.6), Math.round(h * 0.6)).data;
+  const corr = colourCorrection(bgColor, brightLuma(garmentPx));
+  const corrected = (d: Uint8ClampedArray) => {
+    if (!corr) return d;
+    const [lr, lg, lb] = corr.lut;
     const o = new Uint8ClampedArray(d);
-    for (let i = 0; i < o.length; i += 4) { o[i] = o[i] * gains[0]; o[i + 1] = o[i + 1] * gains[1]; o[i + 2] = o[i + 2] * gains[2]; }
+    for (let i = 0; i < o.length; i += 4) { o[i] = lr[o[i]]; o[i + 1] = lg[o[i + 1]]; o[i + 2] = lb[o[i + 2]]; }
     return o;
   };
-  let palette;
-  if (removed) palette = extractPalette(balanced(data));
-  else {
-    const cx = Math.round(w * 0.2), cy = Math.round(h * 0.2);
-    palette = extractPalette(balanced(ctx.getImageData(cx, cy, Math.round(w * 0.6), Math.round(h * 0.6)).data));
-  }
+  const palette = extractPalette(corrected(garmentPx));
 
   // busyness: fraction of strong luminance edges inside the garment
   let edges = 0, cnt = 0;
@@ -351,11 +400,14 @@ export async function processGarmentImage(src: string, optsOrRemove: ProcessOpti
   }
   const dataUrl = removed ? out.toDataURL("image/png") : out.toDataURL("image/jpeg", 0.88);
 
-  // on-device classifier sees the garment crop on white (closer to the product shots it was trained on)
+  // On-device classifiers see the garment crop on a plain background like a product shot. A
+  // light garment goes on mid-grey instead of white, so a white polo keeps its outline and collar.
   let classes: ClassScore[] | null = null;
+  let fashion: FashionResult | null = null;
   if (opts.models) {
+    const domL = palette[0] ? rgbToOklab(hexToRgb(palette[0].hex))[0] : 0.5;
     const { c: cc, ctx: cctx } = canvas(256, 256);
-    cctx.fillStyle = "#ffffff"; cctx.fillRect(0, 0, 256, 256);
+    cctx.fillStyle = removed && domL > 0.8 ? "#8a8a8a" : "#ffffff"; cctx.fillRect(0, 0, 256, 256);
     if (removed) {
       const f = 230 / Math.max(bw, bh);
       cctx.drawImage(c, x0, y0, bw, bh, (256 - bw * f) / 2, (256 - bh * f) / 2, bw * f, bh * f);
@@ -363,7 +415,8 @@ export async function processGarmentImage(src: string, optsOrRemove: ProcessOpti
       const s = Math.min(w, h);
       cctx.drawImage(c, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 256, 256);
     }
-    classes = await classify(cc);
+    if (!__SINGLE__ && opts.fashion !== false) fashion = await import("./fashion").then((m) => m.classifyFashion(cc)).catch(() => null);
+    if (!fashion) classes = await classify(cc);
   }
 
   return {
@@ -379,8 +432,10 @@ export async function processGarmentImage(src: string, optsOrRemove: ProcessOpti
     taps,
     periodicity,
     classes,
+    fashion,
     quality,
-    whiteBalanced: !!gains,
+    whiteBalanced: !!corr?.whiteBalanced,
+    exposureGain: corr?.exposure ?? 1,
   };
 }
 

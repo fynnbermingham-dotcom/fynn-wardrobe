@@ -5,9 +5,11 @@ import { CATEGORY_LABEL, FORMALITY_LABEL, type GarmentItem } from "../types";
 import { processGarmentImage, readFileAsDataUrl } from "../lib/image";
 import { modelStatus, onModelStatus, warmUp, type TapPoint } from "../lib/ml";
 import { frameStats, judge, type Verdict } from "../lib/quality";
-import { analysisToDraft, analyzeGarment, analyzeHeuristic } from "../lib/vision";
+import { analysisToDraft, analyzeGarment, analyzeHeuristic, retypeDraft, typeAlternatives, type TypeOption } from "../lib/vision";
+import { colourOptions, withDominant } from "../lib/color";
+import { logCorrection } from "../lib/corrections";
 import { ItemEditor } from "../components/ItemEditor";
-import { Badge, Button, Icon, IconButton, ItemVisual, Sheet, Swatch, Toggle, cx } from "../components/ui";
+import { Badge, Button, Chip, Icon, IconButton, ItemVisual, Sheet, Swatch, Toggle, cx } from "../components/ui";
 
 interface Entry {
   key: string;
@@ -22,7 +24,17 @@ interface Entry {
   taps?: TapPoint[];
   quality?: Verdict;
   recognised?: boolean;
+  /** other likely garment types, offered as one-tap fixes */
+  alternatives?: TypeOption[];
   open?: boolean;
+}
+
+/** The current type plus up to two other likely types, current first */
+function typeChoices(e: Entry): TypeOption[] {
+  if (!e.draft || !e.alternatives?.length) return [];
+  const cur = { category: e.draft.category, sub: e.draft.subcategory, p: 1 };
+  const rest = e.alternatives.filter((a) => !(a.category === cur.category && a.sub === cur.sub));
+  return [cur, ...rest].slice(0, 3);
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, " ");
@@ -56,8 +68,8 @@ export function AddItem({ open, onClose, onSetup }: { open: boolean; onClose: ()
       const img = await processGarmentImage(src, { removeBg, models, taps });
       patch(key, { status: "analyzing", bgRemoved: img.backgroundRemoved, maskSource: img.maskSource, taps: img.taps, quality: img.quality });
       const { draft, warning } = await analyzeGarment(img, fileName, ai);
-      const recognised = !!img.classes?.length && (draft.aiSource === "heuristic");
-      patch(key, { status: "ready", draft, warning, recognised });
+      const recognised = (!!img.fashion || !!img.classes?.length) && (draft.aiSource === "heuristic");
+      patch(key, { status: "ready", draft, warning, recognised, alternatives: typeAlternatives(img) });
     } catch (e) {
       patch(key, { status: "error", error: e instanceof Error ? e.message : String(e) });
     }
@@ -185,9 +197,41 @@ export function AddItem({ open, onClose, onSetup }: { open: boolean; onClose: ()
                         <Badge>{e.draft.seasons.length ? e.draft.seasons.map(cap).join("/") : "All-season"}</Badge>
                         <Badge>{FORMALITY_LABEL[e.draft.formality]}</Badge>
                       </div>
+                      {typeChoices(e).length > 1 && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-2.5" role="group" aria-label="Fix the garment type">
+                          <span className="text-[12px] text-muted mr-0.5">Type</span>
+                          {typeChoices(e).map((o) => {
+                            const active = o.category === e.draft!.category && o.sub === e.draft!.subcategory;
+                            return (
+                              <Chip key={o.category + o.sub} active={active} className="!h-7 !px-2.5 !gap-1 !text-[12px]" onClick={() => {
+                                if (active) return;
+                                logCorrection({ kind: "type", from: `${e.draft!.category}/${e.draft!.subcategory}`, to: `${o.category}/${o.sub}`, source: e.draft!.aiSource });
+                                patch(e.key, { draft: retypeDraft(e.draft!, o.category, o.sub) });
+                              }}>{cap(o.sub)}</Chip>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {colourOptions(e.draft.color).length > 1 && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5" role="group" aria-label="Fix the main colour">
+                          <span className="text-[12px] text-muted mr-0.5">Colour</span>
+                          {colourOptions(e.draft.color).map((o) => (
+                            <Chip key={o.hex + o.name} active={o.current} className="!h-7 !px-2.5 !gap-1 !text-[12px]" onClick={() => {
+                              if (o.current) return;
+                              const d = e.draft!;
+                              const fromAccent = d.color.accents.some((a) => a.hex.toLowerCase() === o.hex.toLowerCase());
+                              const color = withDominant(d.color, o.hex, fromAccent);
+                              const name = d.name.toLowerCase().startsWith(d.color.dominant.name.toLowerCase())
+                                ? color.dominant.name + d.name.slice(d.color.dominant.name.length) : d.name;
+                              logCorrection({ kind: "colour", from: `${d.color.dominant.name} ${d.color.dominant.hex}`, to: o.name, source: d.aiSource });
+                              patch(e.key, { draft: { ...d, color, name } });
+                            }}><Swatch hex={o.hex} size="w-3.5 h-3.5" />{o.name}</Chip>
+                          ))}
+                        </div>
+                      )}
                       {e.warning && <p className="text-[12px] text-warn mt-2">{e.warning}</p>}
                       {e.quality && e.quality.level !== "good" && e.quality.hint && <p className="text-[12px] text-warn mt-2">{e.quality.hint}. A retake gives cleaner cutouts and truer colors.</p>}
-                      {e.draft.aiSource === "heuristic" && !e.warning && <p className="text-[12px] text-muted mt-2">{e.recognised ? "Tagged on-device by the built-in models. Give the tags a quick check." : "Quick on-device guess: check category and pattern."}</p>}
+                      {e.draft.aiSource === "heuristic" && !e.warning && <p className="text-[12px] text-muted mt-2">{e.recognised ? "Tagged on-device by the built-in models. Wrong type or colour? Tap the right one above." : "Quick on-device guess: check category and pattern."}</p>}
                       <div className="flex flex-wrap gap-2 mt-2.5">
                         <button type="button" onClick={() => patch(e.key, { open: !e.open })} className="text-[13px] font-medium underline underline-offset-4">{e.open ? "Hide editor" : "Review & edit tags"}</button>
                         {e.src && models && mStat.segmenter !== "failed" && (

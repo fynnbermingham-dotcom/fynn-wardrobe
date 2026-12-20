@@ -1,0 +1,42 @@
+name: Build fashion model files
+# Downloads Marqo-FashionSigLIP from Hugging Face, precomputes label embeddings and commits
+# public/ml/fashion/ + scripts/fashion/report.md back to the branch. Run it again after
+# changing scripts/fashion/labels.json.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/fashion/build.py
+      - scripts/fashion/labels.json
+      - .github/workflows/fashion-model.yml
+permissions:
+  contents: write
+concurrency:
+  group: fashion-model-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgles2 > /dev/null
+          pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet open_clip_torch timm transformers onnxruntime huggingface_hub pillow numpy sentencepiece mediapipe
+      - name: Build
+        id: build
+        continue-on-error: true
+        run: python scripts/fashion/build.py
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add scripts/fashion/report.md scripts/fashion/samples
+          if [ "${{ steps.build.outcome }}" = "success" ]; then git add public/ml/fashion; fi
+          git diff --cached --quiet || git commit -m "Update fashion model files (${{ steps.build.outcome }})"
+          git push

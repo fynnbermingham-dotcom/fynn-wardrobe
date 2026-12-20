@@ -6,6 +6,8 @@ import {
 } from "../types";
 import { buildColorCode, familyOf, hslOf, nameColor } from "./color";
 import { contrastOfTop2, type ProcessedImage } from "./image";
+import imagenetMap from "./imagenet-map.json";
+import type { FashionResult } from "./fashion";
 
 /** What a vision model (or the heuristic) returns. Strict JSON, a subset of GarmentItem. */
 export interface GarmentAnalysis {
@@ -189,23 +191,7 @@ const KEYWORDS: [RegExp, Category, string][] = [
  * ImageNet classes (EfficientNet-Lite0, on-device) that say something about a garment, mapped
  * onto Fynn's taxonomy. Weight scales how much we trust that class for the subcategory.
  */
-const IMAGENET_MAP: Record<string, [Category, string, number]> = {
-  "jersey": ["top", "t-shirt", 1], "sweatshirt": ["top", "hoodie", 0.9], "cardigan": ["outerwear", "cardigan", 1],
-  "brassiere": ["top", "tank top", 0.6], "maillot": ["top", "tank top", 0.4], "pajama": ["top", "shirt", 0.3],
-  "suit": ["outerwear", "blazer", 0.9], "trench coat": ["outerwear", "coat", 1], "fur coat": ["outerwear", "coat", 1],
-  "lab coat": ["outerwear", "coat", 0.6], "poncho": ["outerwear", "coat", 0.4], "cloak": ["outerwear", "coat", 0.5],
-  "military uniform": ["outerwear", "jacket", 0.6], "bulletproof vest": ["outerwear", "vest", 0.7], "kimono": ["outerwear", "cardigan", 0.4],
-  "jean": ["bottom", "jeans", 1], "miniskirt": ["bottom", "skirt", 1], "overskirt": ["bottom", "skirt", 0.8],
-  "hoopskirt": ["bottom", "skirt", 0.6], "sarong": ["bottom", "skirt", 0.6], "swimming trunks": ["bottom", "shorts", 0.8],
-  "gown": ["onepiece", "dress", 1], "abaya": ["onepiece", "dress", 0.7], "academic gown": ["onepiece", "dress", 0.3], "apron": ["onepiece", "dress", 0.25],
-  "running shoe": ["footwear", "sneakers", 1], "Loafer": ["footwear", "loafers", 1], "loafer": ["footwear", "loafers", 1],
-  "cowboy boot": ["footwear", "boots", 1], "clog": ["footwear", "loafers", 0.5], "sandal": ["footwear", "sandals", 1], "sock": ["footwear", "sneakers", 0.2],
-  "sunglass": ["accessory", "sunglasses", 1], "sunglasses": ["accessory", "sunglasses", 1],
-  "purse": ["accessory", "bag", 1], "mailbag": ["accessory", "bag", 0.9], "backpack": ["accessory", "bag", 0.9], "wallet": ["accessory", "bag", 0.6], "plastic bag": ["accessory", "bag", 0.3],
-  "cowboy hat": ["accessory", "hat", 1], "sombrero": ["accessory", "hat", 0.8], "bonnet": ["accessory", "hat", 0.7], "shower cap": ["accessory", "hat", 0.3], "ski mask": ["accessory", "hat", 0.4],
-  "buckle": ["accessory", "belt", 0.8], "necklace": ["accessory", "jewelry", 1], "chain": ["accessory", "jewelry", 0.4], "digital watch": ["accessory", "jewelry", 0.5], "analog clock": ["accessory", "jewelry", 0.2],
-  "stole": ["accessory", "scarf", 0.9], "feather boa": ["accessory", "scarf", 0.6], "Windsor tie": ["accessory", "scarf", 0.3], "bow tie": ["accessory", "scarf", 0.3],
-};
+const IMAGENET_MAP = imagenetMap.map as unknown as Record<string, [Category, string, number]>;
 /** Texture hints from ImageNet (material classes) */
 const IMAGENET_TEXTURE: Record<string, PatternType> = { wool: "knit", velvet: "suede", "chain mail": "knit" };
 
@@ -232,6 +218,74 @@ export function guessFromClasses(classes: { label: string; score: number }[] | n
   return { ...best, texture: texScore > 0.2 ? texture : undefined };
 }
 
+export interface TypeOption { category: Category; sub: string; p: number }
+
+/** Top garment types from the fashion model, as Fynn categories */
+export function fashionTypes(f: FashionResult | null | undefined, n = 3): TypeOption[] {
+  if (!f?.type?.length) return [];
+  return f.type.slice(0, n).map(({ key, p }) => {
+    const [category, sub] = key.split("/") as [Category, string];
+    return { category, sub, p };
+  });
+}
+
+/** Up to n type options to offer as one-tap fixes: the fashion model's ranking, else ImageNet's. */
+export function typeAlternatives(img: Pick<ProcessedImage, "fashion" | "classes">, n = 3): TypeOption[] {
+  const f = fashionTypes(img.fashion, n);
+  if (f.length) return f;
+  if (!img.classes?.length) return [];
+  const acc = new Map<string, TypeOption>();
+  for (const c of img.classes) {
+    const m = IMAGENET_MAP[c.label] ?? IMAGENET_MAP[c.label.toLowerCase()];
+    if (!m) continue;
+    const k = m[0] + "/" + m[1];
+    const e = acc.get(k) ?? { category: m[0], sub: m[1], p: 0 };
+    e.p += c.score * m[2];
+    acc.set(k, e);
+  }
+  return [...acc.values()].sort((a, b) => b.p - a.p).slice(0, n);
+}
+
+const FORMALITY_BY_SUB: Record<string, number> = {
+  hoodie: 1, joggers: 1, "t-shirt": 2, "tank top": 2, polo: 2, sneakers: 2, jeans: 2, shorts: 2, sweater: 3, shirt: 3,
+  blouse: 3, trousers: 3, dress: 3, loafers: 3, blazer: 4, heels: 4, coat: 3, boots: 3, cardigan: 3,
+};
+
+export interface TypeDefaults { warmth: number; seasons: Season[]; neckline: Neckline; sleeve: SleeveLength; cut: Cut; formality: number }
+
+/** Sensible shape, warmth, season and formality defaults for a garment type */
+export function typeDefaults(category: Category, sub: string): TypeDefaults {
+  const heavy = sub === "sweater" || sub === "hoodie" || category === "outerwear" || sub === "boots";
+  const light = sub === "t-shirt" || sub === "tank top" || sub === "shorts" || sub === "sandals";
+  const warmth = sub === "coat" ? 5 : heavy ? 4 : category === "footwear" || category === "accessory" || sub === "polo" ? 2 : light ? 1 : 3;
+  const seasons: Season[] = warmth >= 4 ? ["autumn", "winter"] : warmth <= 1 ? ["spring", "summer"] : [];
+  const neckline: Neckline = category === "top"
+    ? (sub === "shirt" || sub === "polo" ? "collared" : sub === "hoodie" ? "hooded" : sub === "tank top" ? "scoop" : "crew")
+    : category === "outerwear" ? "lapel" : "none";
+  const sleeve: SleeveLength = category === "top" || category === "outerwear"
+    ? (sub === "t-shirt" || sub === "polo" ? "short" : sub === "tank top" || sub === "vest" ? "sleeveless" : "long")
+    : "none";
+  const cut: Cut = category === "bottom" ? (sub === "skirt" ? "a-line" : "straight") : sub === "dress" ? "a-line" : "none";
+  return { warmth, seasons, neckline, sleeve, cut, formality: FORMALITY_BY_SUB[sub] ?? 2 };
+}
+
+/** Change a draft's type (one-tap fix), keeping colour, image, fit and pattern. */
+export function retypeDraft(d: GarmentItem, category: Category, sub: string): GarmentItem {
+  const t = typeDefaults(category, sub);
+  const i = d.name.toLowerCase().lastIndexOf(d.subcategory.toLowerCase());
+  const name = i >= 0 ? d.name.slice(0, i) + sub + d.name.slice(i + d.subcategory.length) : `${d.color.dominant.name} ${sub}`;
+  return {
+    ...d,
+    name,
+    category,
+    subcategory: sub,
+    shape: { ...d.shape, neckline: t.neckline, sleeve: t.sleeve, cut: t.cut },
+    warmth: t.warmth as GarmentItem["warmth"],
+    seasons: t.seasons,
+    formality: t.formality as Formality,
+  };
+}
+
 export function analyzeHeuristic(img: ProcessedImage, fileName = ""): GarmentAnalysis {
   const pal = img.palette;
   const dom = pal[0]?.hex ?? "#888888";
@@ -241,9 +295,12 @@ export function analyzeHeuristic(img: ProcessedImage, fileName = ""): GarmentAna
   let category: Category = "top";
   let sub = "t-shirt";
   const kw = KEYWORDS.find(([re]) => re.test(fileName));
+  const fash = fashionTypes(img.fashion, 1)[0];
+  const trustFashion = !!fash && fash.p >= 0.15;
   const model = guessFromClasses(img.classes);
-  const trustModel = !!model && model.score >= 0.12;
+  const trustModel = trustFashion || (!!model && model.score >= 0.12);
   if (kw) { category = kw[1]; sub = kw[2]; }
+  else if (trustFashion) { category = fash.category; sub = fash.sub; }
   else if (trustModel) { category = model!.category; sub = model!.sub; }
   else if (img.aspect < 0.62) { category = "footwear"; sub = "sneakers"; }
   else if (img.aspect > 1.7) { category = fam === "denim" ? "bottom" : "bottom"; sub = fam === "denim" ? "jeans" : "trousers"; }
@@ -271,16 +328,24 @@ export function analyzeHeuristic(img: ProcessedImage, fileName = ""): GarmentAna
   else if (pal.length >= 2 && pal[1].weight > 0.08 && c2 > 120 && img.busyness > 0.08) pattern = "graphic";
   else if (img.busyness > 0.22) pattern = "knit";
 
+  // fashion model: better at prints and materials than the edge/colour heuristics, worse at fine stripes
+  const fp = img.fashion?.pattern?.[0];
+  const periodic = pr > 0.4 || pc > 0.4; // measured regular stripes/checks: trust those over the model
+  if (fp && !word && !periodic && pattern !== "denim") {
+    if (fp.key === "solid" && fp.p >= 0.6) pattern = "solid";
+    else if (fp.key !== "solid" && fp.p >= 0.55) pattern = fp.key as PatternType;
+  }
   if (category === "top" && !kw && !trustModel && pattern === "striped" && sub === "sweater") sub = "t-shirt";
-  const heavy = sub === "sweater" || sub === "hoodie" || category === "outerwear" || sub === "boots";
-  const warmth = sub === "coat" ? 5 : heavy ? 4 : category === "footwear" || category === "accessory" ? 2 : sub === "t-shirt" ? 1 : 3;
-  const seasons: Season[] = warmth >= 4 ? ["autumn", "winter"] : warmth <= 1 ? ["spring", "summer"] : [];
-  const formalityBySub: Record<string, number> = {
-    hoodie: 1, joggers: 1, "t-shirt": 2, sneakers: 2, jeans: 2, shorts: 2, sweater: 3, shirt: 3,
-    blouse: 3, trousers: 3, dress: 3, loafers: 3, blazer: 4, heels: 4, coat: 3, boots: 3,
-  };
+  const t = typeDefaults(category, sub);
+  // sleeve length from the fashion model when it is clear (a long-sleeve polo, a short-sleeve shirt)
+  const fs = img.fashion?.sleeve?.[0];
+  const sleeve: SleeveLength = (category === "top" || category === "outerwear") && fs && fs.p >= 0.6 && sub !== "hoodie" && sub !== "sweater"
+    ? (fs.key as SleeveLength) : t.sleeve;
+  // neckline: a turtleneck or v-neck jumper is worth telling apart; hood and collar follow the type
+  const fn = img.fashion?.neckline?.[0];
+  const neckline: Neckline = category === "top" && fn && fn.p >= 0.6 && (sub === "sweater" || sub === "t-shirt") && (fn.key === "turtleneck" || fn.key === "v-neck")
+    ? (fn.key as Neckline) : t.neckline;
   const name = `${nameColor(dom).name} ${sub}`.replace(/^\w/, (c) => c.toUpperCase());
-  const isBottom = category === "bottom";
   return {
     name,
     category,
@@ -289,17 +354,17 @@ export function analyzeHeuristic(img: ProcessedImage, fileName = ""): GarmentAna
     dominantColorName: nameColor(dom).name,
     accentColorHexes: pal.slice(1, 4).filter((p) => p.weight > 0.06).map((p) => p.hex),
     fit: "regular",
-    neckline: category === "top" ? (sub === "shirt" ? "collared" : sub === "hoodie" ? "hooded" : "crew") : category === "outerwear" ? "lapel" : "none",
-    sleeve: category === "top" || category === "outerwear" ? (sub === "t-shirt" ? "short" : sub === "tank top" ? "sleeveless" : "long") : "none",
-    cut: isBottom ? (sub === "skirt" ? "a-line" : "straight") : sub === "dress" ? "a-line" : "none",
+    neckline,
+    sleeve,
+    cut: t.cut,
     highWaisted: false,
     pattern,
-    seasons,
-    formality: formalityBySub[sub] ?? 2,
-    warmth,
+    seasons: t.seasons,
+    formality: t.formality,
+    warmth: t.warmth,
     waterproof: false,
     tags: [],
-    confidence: kw ? 0.55 : trustModel ? Math.min(0.85, 0.4 + model!.score * 0.5) : 0.3,
+    confidence: kw ? 0.55 : trustFashion ? Math.min(0.9, 0.35 + fash.p * 0.6) : trustModel ? Math.min(0.85, 0.4 + model!.score * 0.5) : 0.3,
   };
 }
 

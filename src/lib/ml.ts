@@ -15,18 +15,18 @@ import type { ImageClassifier, InteractiveSegmenter } from "@mediapipe/tasks-vis
 
 type Vision = typeof import("@mediapipe/tasks-vision");
 
-const base = () => new URL("ml/", document.baseURI).href;
+export const base = () => new URL("ml/", document.baseURI).href;
 
 let visionP: Promise<{ mp: Vision; fileset: Awaited<ReturnType<Vision["FilesetResolver"]["forVisionTasks"]>> }> | null = null;
 let segP: Promise<InteractiveSegmenter> | null = null;
 let clsP: Promise<ImageClassifier> | null = null;
 
 export type ModelStatus = "idle" | "loading" | "ready" | "failed";
-const status: Record<"segmenter" | "classifier", ModelStatus> = { segmenter: "idle", classifier: "idle" };
+const status: Record<"segmenter" | "classifier" | "fashion", ModelStatus> = { segmenter: "idle", classifier: "idle", fashion: "idle" };
 const listeners = new Set<() => void>();
 export function modelStatus() { return { ...status }; }
 export function onModelStatus(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
-function setStatus(k: keyof typeof status, s: ModelStatus) { status[k] = s; listeners.forEach((f) => f()); }
+export function setStatus(k: keyof typeof status, s: ModelStatus) { status[k] = s; listeners.forEach((f) => f()); }
 
 function vision() {
   if (!visionP) {
@@ -78,7 +78,9 @@ export function loadClassifier(): Promise<ImageClassifier> {
 
 /** Start downloading models in the background (e.g. when the add sheet opens). */
 export function warmUp(segment: boolean) {
-  loadClassifier().catch(() => {});
+  // the fashion model replaces the ImageNet classifier; the classifier is only fetched if it fails
+  if (__SINGLE__) loadClassifier().catch(() => {}); // single-file preview: no fashion model
+  else import("./fashion").then((f) => f.loadFashion()).catch(() => loadClassifier().catch(() => {}));
   if (segment) loadSegmenter().catch(() => {});
 }
 
@@ -144,12 +146,12 @@ export async function classify(canvas: HTMLCanvasElement, timeoutMs = 15000): Pr
   }
 }
 
-async function probe(url: string) {
+export async function probe(url: string) {
   const r = await fetch(url, { method: "HEAD" });
   if (!r.ok) throw new Error(`model file missing: ${url}`);
 }
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise((res, rej) => {
     const t = setTimeout(() => rej(new Error("timeout")), ms);
     p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); });

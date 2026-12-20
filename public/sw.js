@@ -1,5 +1,5 @@
 // Fynn service worker: cache-first app shell, network for API calls.
-const CACHE = "fynn-v2";
+const CACHE = "fynn-v3";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "./index.html", "./manifest.webmanifest", "./icon.svg"])).then(() => self.skipWaiting()));
 });
