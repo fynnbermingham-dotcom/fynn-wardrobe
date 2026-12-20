@@ -1,6 +1,6 @@
 # FashionSigLIP build report
 
-Built 2026-12-20 03:32 UTC
+Built 2026-12-20 18:51 UTC
 
 ## Repo files  ``` .gitattributes README.md config.json marqo_fashionSigLIP.py model.safetensors onnx/text_model.onnx onnx/text_model_bnb4.onnx onnx/text_model_fp16.onnx onnx/text_model_int8.onnx onnx/text_model_q4.onnx onnx/text_model_q4f16.onnx onnx/text_model_quantized.onnx onnx/text_model_uint8.onnx onnx/vision_model.onnx onnx/vision_model_bnb4.onnx onnx/vision_model_fp16.onnx onnx/vision_model_int8.onnx onnx/vision_model_q4.onnx onnx/vision_model_q4f16.onnx onnx/vision_model_quantized.onnx onnx/vision_model_uint8.onnx open_clip_config.json open_clip_model.safetensors open_clip_pytorch_model.bin preprocessor_config.json special_tokens_map.json spiece.model tokenizer.json tokenizer_config.json ``` 
 ### config.json  ```json {
