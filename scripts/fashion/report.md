@@ -1,6 +1,6 @@
 # FashionSigLIP build report
 
-Built 2026-12-20 03:13 UTC
+Built 2026-12-20 03:14 UTC
 
 ## Repo files  ``` .gitattributes README.md config.json marqo_fashionSigLIP.py model.safetensors onnx/text_model.onnx onnx/text_model_bnb4.onnx onnx/text_model_fp16.onnx onnx/text_model_int8.onnx onnx/text_model_q4.onnx onnx/text_model_q4f16.onnx onnx/text_model_quantized.onnx onnx/text_model_uint8.onnx onnx/vision_model.onnx onnx/vision_model_bnb4.onnx onnx/vision_model_fp16.onnx onnx/vision_model_int8.onnx onnx/vision_model_q4.onnx onnx/vision_model_q4f16.onnx onnx/vision_model_quantized.onnx onnx/vision_model_uint8.onnx open_clip_config.json open_clip_model.safetensors open_clip_pytorch_model.bin preprocessor_config.json special_tokens_map.json spiece.model tokenizer.json tokenizer_config.json ``` 
 ### config.json  ```json {
@@ -207,31 +207,14 @@ Built 2026-12-20 03:13 UTC
 Traceback (most recent call last):
   File "/home/runner/work/fynn-wardrobe/fynn-wardrobe/scripts/fashion/build.py", line 262, in <module>
     main()
-  File "/home/runner/work/fynn-wardrobe/fynn-wardrobe/scripts/fashion/build.py", line 64, in main
-    import torch, open_clip
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/open_clip/__init__.py", line 3, in <module>
-    from .coca_model import CoCa
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/open_clip/coca_model.py", line 10, in <module>
-    from .transformer import (
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/open_clip/transformer.py", line 11, in <module>
-    from .utils import to_2tuple, feature_take_indices
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/open_clip/utils.py", line 9, in <module>
-    from torchvision.ops.misc import FrozenBatchNorm2d as FrozenBatchNorm2d
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/torchvision/__init__.py", line 8, in <module>
-    from torchvision import (
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/torchvision/_meta_registrations.py", line 163, in <module>
-    @torch.library.register_fake("torchvision::nms")
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/torch/library.py", line 1280, in register
-    use_lib._register_fake(
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/torch/library.py", line 355, in _register_fake
-    handle = entry.fake_impl.register(
-             ^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/torch/_library/fake_impl.py", line 91, in register
-    lib.impl(self.qualname, meta_kernel, "Meta", allow_override=allow_override)
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/torch/library.py", line 497, in impl
-    if torch._C._dispatch_has_kernel_for_dispatch_key(
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-RuntimeError: operator torchvision::nms does not exist
+  File "/home/runner/work/fynn-wardrobe/fynn-wardrobe/scripts/fashion/build.py", line 67, in main
+    octok = open_clip.get_tokenizer("hf-hub:" + REPO)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/open_clip/factory.py", line 990, in get_tokenizer
+    tokenizer = HFTokenizer(
+                ^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/open_clip/tokenizer.py", line 677, in __init__
+    from transformers import AutoTokenizer
+ModuleNotFoundError: No module named 'transformers'
 
 ```
