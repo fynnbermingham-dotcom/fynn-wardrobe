@@ -23,6 +23,8 @@ OUT = ROOT / "public" / "ml" / "fashion"
 HERE = Path(__file__).resolve().parent
 REPORT: list[str] = ["# FashionSigLIP build report", "", f"Built {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}", ""]
 SIZE, MEAN, STD = 224, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]
+SAMPLES = HERE / "samples"
+CREDITS: list = []
 UA = "fynn-wardrobe-build/1.0 (GitHub Actions; model eval)"
 
 
@@ -124,7 +126,7 @@ def main():
     imgs = []
     for cat, truth in labels["eval"].items():
         q = urllib.parse.urlencode({"action": "query", "generator": "categorymembers", "gcmtitle": f"Category:{cat}",
-                                    "gcmtype": "file", "gcmlimit": "14", "prop": "imageinfo", "iiprop": "url|mime",
+                                    "gcmtype": "file", "gcmlimit": "14", "prop": "imageinfo", "iiprop": "url|mime|extmetadata",
                                     "iiurlwidth": "448", "format": "json"})
         try:
             req = urllib.request.Request("https://commons.wikimedia.org/w/api.php?" + q, headers={"User-Agent": UA})
@@ -142,11 +144,21 @@ def main():
                 im = Image.open(io.BytesIO(urllib.request.urlopen(req, timeout=30).read())).convert("RGB")
                 imgs.append((cat, truth, p.get("title", ""), im))
                 n += 1
+                if n <= 3:  # keep a few as local test photos for the app (not deployed)
+                    meta_ = ii.get("extmetadata", {})
+                    fn = f"{cat.lower()}_{n}.jpg"
+                    SAMPLES.mkdir(parents=True, exist_ok=True)
+                    im.save(SAMPLES / fn, quality=88)
+                    CREDITS.append({"file": fn, "truth": truth, "title": p.get("title"),
+                                    "page": ii.get("descriptionurl"),
+                                    "license": (meta_.get("LicenseShortName") or {}).get("value"),
+                                    "artist": (meta_.get("Artist") or {}).get("value")})
             except Exception as e:
                 log(f"skip {p.get('title')}: {e}")
             if n >= 10:
                 break
     log(f"Eval images: {len(imgs)}")
+    (SAMPLES / "credits.json").write_text(json.dumps(CREDITS, indent=1))
 
     # vision output choice: compare against open_clip encode_image on the official preprocessing
     probe = imgs[:6]
