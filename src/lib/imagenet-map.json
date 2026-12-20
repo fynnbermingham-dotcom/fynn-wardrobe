@@ -1,0 +1,270 @@
+{
+"_comment": "ImageNet-1k classes (EfficientNet-Lite0) mapped to Fynn [category, subcategory, trust]. ImageNet has no polo or hoodie class: a 'sweatshirt' is mapped to sweater, never hoodie.",
+"map": {
+"jersey": [
+"top",
+"t-shirt",
+1.0
+],
+"sweatshirt": [
+"top",
+"sweater",
+0.9
+],
+"cardigan": [
+"outerwear",
+"cardigan",
+1.0
+],
+"brassiere": [
+"top",
+"tank top",
+0.6
+],
+"maillot": [
+"top",
+"tank top",
+0.4
+],
+"pajama": [
+"top",
+"shirt",
+0.3
+],
+"suit": [
+"outerwear",
+"blazer",
+0.9
+],
+"trench coat": [
+"outerwear",
+"coat",
+1.0
+],
+"fur coat": [
+"outerwear",
+"coat",
+1.0
+],
+"lab coat": [
+"outerwear",
+"coat",
+0.6
+],
+"poncho": [
+"outerwear",
+"coat",
+0.4
+],
+"cloak": [
+"outerwear",
+"coat",
+0.5
+],
+"military uniform": [
+"outerwear",
+"jacket",
+0.6
+],
+"bulletproof vest": [
+"outerwear",
+"vest",
+0.7
+],
+"kimono": [
+"outerwear",
+"cardigan",
+0.4
+],
+"jean": [
+"bottom",
+"jeans",
+1.0
+],
+"miniskirt": [
+"bottom",
+"skirt",
+1.0
+],
+"overskirt": [
+"bottom",
+"skirt",
+0.8
+],
+"hoopskirt": [
+"bottom",
+"skirt",
+0.6
+],
+"sarong": [
+"bottom",
+"skirt",
+0.6
+],
+"swimming trunks": [
+"bottom",
+"shorts",
+0.8
+],
+"gown": [
+"onepiece",
+"dress",
+1.0
+],
+"abaya": [
+"onepiece",
+"dress",
+0.7
+],
+"academic gown": [
+"onepiece",
+"dress",
+0.3
+],
+"apron": [
+"onepiece",
+"dress",
+0.25
+],
+"running shoe": [
+"footwear",
+"sneakers",
+1.0
+],
+"Loafer": [
+"footwear",
+"loafers",
+1.0
+],
+"loafer": [
+"footwear",
+"loafers",
+1.0
+],
+"cowboy boot": [
+"footwear",
+"boots",
+1.0
+],
+"clog": [
+"footwear",
+"loafers",
+0.5
+],
+"sandal": [
+"footwear",
+"sandals",
+1.0
+],
+"sock": [
+"footwear",
+"sneakers",
+0.2
+],
+"sunglass": [
+"accessory",
+"sunglasses",
+1.0
+],
+"sunglasses": [
+"accessory",
+"sunglasses",
+1.0
+],
+"purse": [
+"accessory",
+"bag",
+1.0
+],
+"mailbag": [
+"accessory",
+"bag",
+0.9
+],
+"backpack": [
+"accessory",
+"bag",
+0.9
+],
+"wallet": [
+"accessory",
+"bag",
+0.6
+],
+"plastic bag": [
+"accessory",
+"bag",
+0.3
+],
+"cowboy hat": [
+"accessory",
+"hat",
+1.0
+],
+"sombrero": [
+"accessory",
+"hat",
+0.8
+],
+"bonnet": [
+"accessory",
+"hat",
+0.7
+],
+"shower cap": [
+"accessory",
+"hat",
+0.3
+],
+"ski mask": [
+"accessory",
+"hat",
+0.4
+],
+"buckle": [
+"accessory",
+"belt",
+0.8
+],
+"necklace": [
+"accessory",
+"jewelry",
+1.0
+],
+"chain": [
+"accessory",
+"jewelry",
+0.4
+],
+"digital watch": [
+"accessory",
+"jewelry",
+0.5
+],
+"analog clock": [
+"accessory",
+"jewelry",
+0.2
+],
+"stole": [
+"accessory",
+"scarf",
+0.9
+],
+"feather boa": [
+"accessory",
+"scarf",
+0.6
+],
+"Windsor tie": [
+"accessory",
+"scarf",
+0.3
+],
+"bow tie": [
+"accessory",
+"scarf",
+0.3
+]
+}
+}
