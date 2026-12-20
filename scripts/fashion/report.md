@@ -1,6 +1,6 @@
 # FashionSigLIP build report
 
-Built 2026-12-20 03:16 UTC
+Built 2026-12-20 03:21 UTC
 
 ## Repo files  ``` .gitattributes README.md config.json marqo_fashionSigLIP.py model.safetensors onnx/text_model.onnx onnx/text_model_bnb4.onnx onnx/text_model_fp16.onnx onnx/text_model_int8.onnx onnx/text_model_q4.onnx onnx/text_model_q4f16.onnx onnx/text_model_quantized.onnx onnx/text_model_uint8.onnx onnx/vision_model.onnx onnx/vision_model_bnb4.onnx onnx/vision_model_fp16.onnx onnx/vision_model_int8.onnx onnx/vision_model_q4.onnx onnx/vision_model_q4f16.onnx onnx/vision_model_quantized.onnx onnx/vision_model_uint8.onnx open_clip_config.json open_clip_model.safetensors open_clip_pytorch_model.bin preprocessor_config.json special_tokens_map.json spiece.model tokenizer.json tokenizer_config.json ``` 
 ### config.json  ```json {
@@ -212,22 +212,20 @@ Text model: onnx/text_model.onnx; inputs [('input_ids', ['batch_size', 'sequence
 Vision fp32: onnx/vision_model.onnx; candidates: ['onnx/vision_model_q4.onnx', 'onnx/vision_model_bnb4.onnx', 'onnx/vision_model_quantized.onnx', 'onnx/vision_model_int8.onnx', 'onnx/vision_model_uint8.onnx']
 Vision inputs [('pixel_values', ['batch_size', 3, 224, 224], 'tensor(float)')]; outputs [('image_embeds', ['batch_size', 768])]
 text output text_embeds: mean cosine vs open_clip = 1.0000
-skip File:Buzo Andino reves.JPG: HTTP Error 429: Too many requests (f061ab2)
 skip File:Buzo Andino.JPG: HTTP Error 429: Too many requests (f061ab2)
 skip File:Dunkles Sweatshirt mit hellem Ornament.jpg: HTTP Error 429: Too many requests (f061ab2)
-skip File:60s LL Aviakit labels.jpg: HTTP Error 429: Too many requests (f061ab2)
-Eval images: 70
+Eval images: 71
 vision output image_embeds: mean cosine vs open_clip (our preprocessing vs theirs) = 0.9920
-onnx/vision_model_q4.onnx: 61.2 MB, cosine vs fp32 mean 0.9742 min 0.9419
-onnx/vision_model_bnb4.onnx: 55.4 MB, cosine vs fp32 mean 0.9753 min 0.9527
+onnx/vision_model_q4.onnx: 61.2 MB, cosine vs fp32 mean 0.9743 min 0.9419
+onnx/vision_model_bnb4.onnx: 55.4 MB, cosine vs fp32 mean 0.9749 min 0.9507
 onnx/vision_model_quantized.onnx: 94.0 MB, cosine vs fp32 mean 0.9875 min 0.9713
-onnx/vision_model_int8.onnx: 94.0 MB, cosine vs fp32 mean 0.9868 min 0.9487
+onnx/vision_model_int8.onnx: 94.0 MB, cosine vs fp32 mean 0.9870 min 0.9487
 onnx/vision_model_uint8.onnx: 94.0 MB, cosine vs fp32 mean 0.9875 min 0.9713
 **Chosen vision model: onnx/vision_model_bnb4.onnx (55.4 MB)**
 Wrote /home/runner/work/fynn-wardrobe/fynn-wardrobe/public/ml/fashion/labels.json (203 kB) and vision.onnx
-ImageNet comparison skipped: libEGL.so.1: cannot open shared object file: No such file or directory
-FashionSigLIP top-1 49/70 = 70.00%; top-3 63/70 = 90.00%
-Per category: Polo_shirts 8/10; Hoodies 5/10; T-shirts 8/10; Sweatshirts 5/9; Dress_shirts 7/10; Jeans 8/10; Cardigans 8/10; Sneakers 0/1
+Current ImageNet classifier on the same photos: correct 24/71, confident answer on 47/71 (otherwise the app falls back to shape guesses)
+FashionSigLIP top-1 49/71 = 69.01%; top-3 64/71 = 90.14%
+Per category: Polo_shirts 8/10; Hoodies 5/10; T-shirts 8/10; Sweatshirts 5/10; Dress_shirts 7/10; Jeans 8/10; Cardigans 8/10; Sneakers 0/1
 
 ## Zero-shot check on Wikimedia Commons category photos
 
@@ -269,6 +267,7 @@ Per category: Polo_shirts 8/10; Hoodies 5/10; T-shirts 8/10; Sweatshirts 5/9; Dr
 | Sweatshirts | Agrisfak.jpg | top/sweater | accessory/scarf 0.63, top/sweater 0.09, top/hoodie 0.06 |
 | Sweatshirts | Alhilal Fc (67011313).jpeg | top/sweater | top/sweater 0.80, top/t-shirt 0.11, top/shirt 0.03 |
 | Sweatshirts | AnarchicAdjustment1986.png | top/sweater | top/sweater 0.91, top/t-shirt 0.03, top/hoodie 0.03 |
+| Sweatshirts | Buzo Andino reves.JPG | top/sweater | bottom/joggers 0.36, top/sweater 0.26, onepiece/jumpsuit 0.21 |
 | Sweatshirts | BUZO.jpg | top/sweater | top/hoodie 0.98, top/sweater 0.01, outerwear/jacket 0.00 |
 | Sweatshirts | Cost analysis of a $40 retail sweatshirt.JPG | top/sweater | top/sweater 0.97, top/hoodie 0.02, outerwear/cardigan 0.00 |
 | Sweatshirts | Fastcolors-men fashion sweatshirt-back-printed.jpg | top/sweater | top/hoodie 0.98, top/sweater 0.01, footwear/sneakers 0.00 |
@@ -293,7 +292,7 @@ Per category: Polo_shirts 8/10; Hoodies 5/10; T-shirts 8/10; Sweatshirts 5/9; Dr
 | Jeans | 501xx-rivet-back.jpg | bottom/jeans | bottom/jeans 0.97, outerwear/vest 0.00, accessory/belt 0.00 |
 | Jeans | 501xx-rivet.jpg | bottom/jeans | bottom/jeans 0.99, bottom/shorts 0.01, bottom/trousers 0.00 |
 | Jeans | 501xx-v-stitch.jpg | bottom/jeans | bottom/jeans 0.96, outerwear/jacket 0.01, bottom/shorts 0.01 |
-| Jeans | Anule logo store.jpg | bottom/jeans | footwear/sneakers 0.09, accessory/hat 0.08, footwear/sandals 0.07 |
+| Jeans | 60s LL Aviakit labels.jpg | bottom/jeans | outerwear/jacket 0.29, accessory/belt 0.25, outerwear/coat 0.15 |
 | Cardigans | Aran cardigan.jpg | outerwear/cardigan | outerwear/cardigan 0.99, top/sweater 0.01, outerwear/jacket 0.00 |
 | Cardigans | Beige gestreept vest met lange mouwen en rode en zwarte | outerwear/cardigan | outerwear/cardigan 0.77, outerwear/blazer 0.11, top/sweater 0.04 |
 | Cardigans | Beppinsan (16).jpg | outerwear/cardigan | outerwear/cardigan 0.89, bottom/shorts 0.03, bottom/trousers 0.02 |
