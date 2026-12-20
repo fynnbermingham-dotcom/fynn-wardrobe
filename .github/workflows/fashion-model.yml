@@ -25,7 +25,7 @@ jobs:
           python-version: "3.11"
       - name: Install
         run: |
-          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install --quiet open_clip_torch timm onnxruntime huggingface_hub pillow numpy sentencepiece mediapipe
       - name: Build
         id: build
