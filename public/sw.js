@@ -1,6 +1,6 @@
 // Worn In works offline: page files come from the network first, photos and fonts from the cache first.
 const CACHE = "worn-in-v1";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "app/style.css", "app/main.js", "app/store.js", "app/outfit.js", "app/tags.js", "app/seed.js",
+const SHELL = ["./", "index.html", "manifest.webmanifest", "app/style.css", "app/main.js", "app/store.js", "app/wrapped.js", "app/poster.js", "app/outfit.js", "app/tags.js", "app/seed.js",
   "tiers/items.js", "tiers/logic.js", "tiers/fonts/anybody.woff2", "tiers/fonts/barlow-500.woff2", "tiers/fonts/barlow-700.woff2"];
 self.addEventListener("install", (e) => e.waitUntil(
   caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
@@ -16,5 +16,6 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   const keep = (res) => { if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy))); } return res; };
   if (/\/(img|fonts)\//.test(url.pathname)) e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then(keep)));
-  else e.respondWith(fetch(e.request).then(keep).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  // Always ask the server: its 10-minute browser cache could mix files from before and after an update.
+  else e.respondWith(fetch(e.request, { cache: "no-cache" }).then(keep).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
