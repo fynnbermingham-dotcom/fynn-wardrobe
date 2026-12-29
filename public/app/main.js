@@ -1,6 +1,8 @@
 import { ITEMS, TYPES } from "../tiers/items.js";
 import { TIERS, STORE_KEY, tierOf, place, remove, parse } from "../tiers/logic.js";
 import * as S from "./store.js";
+import * as W from "./wrapped.js";
+import { poster } from "./poster.js";
 import { OCCASIONS, SLOTS, slotOf, make, reasons } from "./outfit.js";
 import { TAGS } from "./tags.js";
 import { SEED, ADDED } from "./seed.js";
@@ -142,7 +144,9 @@ function viewToday() {
     return row.length ? el("section", { className: "rail", ariaLabel: t.name }, el("h3", {}, t.name),
       el("div", { className: "rail-in" }, row.map((i) => patch(i, { tag: "button", className: "pick", title: i.name, ariaLabel: `${i.name}, ${i.note}`, ariaPressed: String(on.includes(i.id)), onclick: () => toggle(i.id) })))) : null;
   }));
-  box.append(week, el("div", { className: "day-head" }, el("h2", { className: "day-name" }, day === now ? "Today" : longDay(day), day === now ? el("small", {}, longDay(day)) : null), button("Month", () => openMonth(day.slice(0, 7)), "plain month-btn")), line);
+  const news = wrapBanner();
+  if (news) box.append(news);
+  box.append(week, el("div", { className: "day-head" }, el("h2", { className: "day-name" }, day === now ? "Today" : longDay(day), day === now ? el("small", {}, longDay(day)) : null), el("div", { className: "head-links" }, button("Month", () => openMonth(day.slice(0, 7)), "plain"), button("Wrapped", openWraps, "plain"))), line);
   if (quick.children.length) box.append(quick);
   box.append(el("p", { className: "ask" }, `Tap what you ${day === now ? "have on" : "wore"}. Tap again to take it off.`), rails);
   return box;
@@ -199,6 +203,87 @@ function openMonth(month) {
     el("div", { className: "quilt", style: { "--lead": lead + 1 } }, keys.map((d) => dayButton(d, openDay))),
     el("div", { className: "sheet-end" }, button("Earlier", () => openMonth(other(-1)), "plain"), month < now.slice(0, 7) ? button("Later", () => openMonth(other(1)), "plain") : null, button("Close", () => sheet.close(), "plain")));
   show();
+}
+
+/* ---------- wrapped ---------- */
+function wrapBanner() {
+  const [p, ...more] = W.unseen(log, now);
+  return p ? el("aside", { className: "wrap-new", ariaLabel: "New Wrapped" }, el("p", {}, el("b", {}, p.name), more.length ? ` Your Wrapped is ready, and ${more.length} more after this one.` : " Your Wrapped is ready."), button("Open it", () => openWrap(p))) : null;
+}
+function openWraps() {
+  const done = W.ready(log, now), fresh = new Set(W.unseen(log, now).map((p) => p.id));
+  const date = (d) => fmt(d, { day: "numeric", month: "long", year: "numeric" });
+  sheet.className = "wraps";
+  sheet.replaceChildren(el("h2", { id: "sheet-name" }, "Worn In Wrapped"),
+    done.length ? el("div", { className: "wrap-list" }, done.map((p) => button("", () => openWrap(p), "wrap-row", { ariaLabel: `${p.name}, ${plural(p.days, "day")} logged` }))) : el("p", {}, "None yet. The first one opens when a period below is over and has enough logged days."),
+    el("h3", {}, "Still running"),
+    el("ul", { className: "wrap-soon" }, W.running(log, now).map((p) => el("li", {}, el("b", {}, p.name), el("span", {}, `Opens ${date(p.opens)}. ${p.days < p.need ? `${p.days} of the ${p.need} days it needs.` : `${plural(p.days, "day")} logged.`}`)))),
+    el("div", { className: "sheet-end" }, el("span"), button("Close", () => sheet.close(), "plain")));
+  sheet.querySelectorAll(".wrap-row").forEach((b, i) => b.append(el("b", {}, done[i].name), el("span", {}, fresh.has(done[i].id) ? "New" : `${plural(done[i].days, "day")} logged`)));
+  show();
+  sheet.scrollTop = 0;
+}
+const times = (n) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
+let posterUrl = null;
+function openWrap(p) {
+  const opened = log.wraps ?? []; // missing for a moment when a phone still has the store.js from before Wrapped
+  if (!opened.includes(p.id)) change((l) => ({ log: { ...l, wraps: [...opened, p.id] } }));
+  const d = W.sum(log, tiers, ITEMS, TAGS, p), first = d.top[0], suits = ["month", "season"].includes(p.kind) ? " that suit this time of year" : "";
+  const head = (text, sub) => [el("h2", {}, text), sub ? el("p", { className: "wrap-sub" }, sub) : null];
+  const row = (x, extra, props = {}) => el("li", props, patch(x.item), el("span", {}, extra ? el("small", {}, extra) : null, el("b", {}, x.item.name)), el("strong", { ariaLabel: plural(x.n, "wear") }, String(x.n)));
+  const grid = (list) => el("div", { className: `wrap-grid g${list.length}` }, list.map((i) => patch(i, {}, el("span", { className: "lay-name" }, i.name))));
+  const hero = (item, ...text) => el("div", { className: "wrap-hero", data: tierData(item.id) }, el("div", { className: "tag-pic" }, pic(item, true)), text);
+  const screens = [
+    () => el("div", { className: "wrap-cover" }, el("p", { className: "brand" }, "Worn In Wrapped"), el("h2", {}, p.name), el("p", { className: "wrap-sub" }, "What you really wore.")),
+    () => el("div", { className: "wrap-days" }, el("h2", {}, el("b", {}, String(d.days.length)), ` of ${d.all} days logged`), el("p", { className: "wrap-sub" }, `${plural(d.different, "different item")}, ${plural(d.wears, "wear")} in total.`),
+      el("div", { className: "wrap-quilt", ariaHidden: "true", style: { "--n": Math.max(4, Math.ceil(Math.sqrt(d.days.length * (d.days.length > 40 ? 1.4 : 0.8)))) } }, d.days.map((x) => el("i", { style: { background: cloth(log.days[x]) } }))), el("p", { className: "wrap-foot" }, "Every patch is a day. Every band is an item, in its tier colour.")),
+    () => hero(first.item, el("p", {}, "Your most worn item"), el("h2", {}, first.item.name), el("p", { className: "wrap-big" }, `Worn ${times(first.n)}`)),
+    () => el("div", {}, head(d.top.length < 5 ? "Your most worn" : "Your top 5"), el("ol", { className: "wrap-rows top-five" }, d.top.map((x, i) => row(x, `Number ${i + 1}`, i ? {} : { className: "one" })))),
+    () => el("div", {}, head("The winner of every type"), el("ul", { className: `wrap-rows types-won ${d.winners.length > 6 ? "many" : ""}` }, TYPES.map((t) => [t, d.winners.find((x) => x.item.type === t.id)]).filter(([, x]) => x).map(([t, x]) => row(x, t.name)))),
+    () => (d.outfit ? el("div", {}, head(d.outfit.pair ? "Your favourite pair" : "The outfit you kept repeating", d.outfit.pair ? `You never wore the same outfit twice, but these two went together ${times(d.outfit.n)}.` : `You wore it ${times(d.outfit.n)}. Coats, hats and scarves don't count.`), grid(d.outfit.items.slice(0, 6)))
+      : el("div", { className: "wrap-days" }, head("No outfit came back", "Not even two pieces were worn together twice."))),
+    () => (d.unworn.length ? el("div", {}, head(`${plural(d.unworn.length, "favourite")} never worn`, `Out of the ${d.loved} S and A items${suits}.${d.unworn.length > 6 ? " These six rank highest." : ""}`), grid(d.unworn.slice(0, 6)))
+      : el("div", { className: "wrap-days" }, head("You wore every favourite", `None of your ${d.loved} S and A items${suits} stayed on the hanger.`))),
+    () => (d.value ? hero(d.value.item, el("p", {}, "Your best cost per wear"), el("h2", {}, d.value.item.name), el("p", { className: "wrap-big" }, euro(d.value.each)), el("p", {}, `${euro(d.value.paid, true)} over ${plural(d.value.total, "wear")}${d.value.before ? ", with your guess from before the app" : ""}`))
+      : el("div", { className: "wrap-days" }, head("Your best cost per wear", "None of the things you wore has a price yet. Add what you paid and this fills in."), button("Add prices", () => { sheet.close(); go("clothes"); openPrices(); }))),
+    () => {
+      const frame = el("div", { className: "wrap-poster" }, el("p", {}, "Making your picture\u2026")), send = button("Share picture", null, "satin main-act", { disabled: true }), save = button("Save picture", null, "satin", { disabled: true });
+      // drawn before the tap, because a phone only shares straight after one
+      poster(p.name, d.top, tiers).then((blob) => {
+        const name = `worn-in-wrapped-${p.id}.png`, file = new File([blob], name, { type: "image/png" }), can = navigator.canShare?.({ files: [file] });
+        URL.revokeObjectURL(posterUrl); posterUrl = URL.createObjectURL(blob);
+        frame.replaceChildren(el("img", { src: posterUrl, alt: `${p.name}, most worn: ${d.top.map((x) => `${x.item.name}, ${x.n}`).join("; ")}` }));
+        send.onclick = () => navigator.share({ files: [file] }).catch((e) => { if (e.name !== "AbortError") send.replaceChildren("Sharing did not work"); });
+        save.onclick = () => el("a", { href: posterUrl, download: name }).click();
+        send.disabled = save.disabled = false; send.hidden = !can;
+      }).catch(() => frame.replaceChildren(el("p", {}, "The picture could not be made. Check your connection and open this Wrapped again.")));
+      return el("div", { className: "wrap-share" }, head("Your top 5 to share"), frame, el("div", { className: "acts" }, send, save));
+    },
+  ];
+  let at = 0;
+  const bar = el("div", { className: "wrap-bar", ariaHidden: "true" }, screens.map(() => el("i"))), stage = el("div", { className: "wrap-stage", ariaLive: "polite" });
+  const back = button("Back", () => step(-1), "plain"), on = button("Next", () => step(1), "plain");
+  const step = (by) => {
+    if (at + by < 0) return;
+    if (at + by >= screens.length) return sheet.close();
+    at += by;
+    [...bar.children].forEach((x, i) => x.classList.toggle("on", i <= at));
+    back.style.visibility = at ? "" : "hidden"; on.textContent = at === screens.length - 1 ? "Done" : "Next";
+    stage.replaceChildren(screens[at]());
+    stage.scrollTop = 0;
+  };
+  stage.onclick = (e) => { // a tap on the left goes back, anywhere else goes on; the picture stays put so it can be held to save
+    if (e.target.closest("button, .wrap-poster")) return;
+    const box = stage.getBoundingClientRect(), left = e.clientX < box.left + box.width * 0.33;
+    if (left || at < screens.length - 1) step(left ? -1 : 1);
+  };
+  const keys = (e) => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (by && (by < 0 || at < screens.length - 1)) { e.preventDefault(); step(by); } };
+  sheet.className = "wrap";
+  const page = el("div", { className: "wrap-page", id: "wrap-page", onkeydown: keys }, el("div", { className: "wrap-top" }, el("span", { id: "sheet-name" }, `${p.name} Wrapped`), button("Close", () => sheet.close(), "plain")), bar, stage, el("div", { className: "wrap-nav" }, back, on));
+  sheet.replaceChildren(page);
+  step(0);
+  show();
+  on.focus();
 }
 
 /* ---------- clothes ---------- */
@@ -527,9 +612,9 @@ function show() {
   sheet.showModal();
 }
 sheet.addEventListener("close", () => {
-  const prices = sheet.className === "prices";
+  const again = ["prices", "wrap"].includes(sheet.className);
   flush(); flush = () => {};
-  if (prices) render();
+  if (again) render();
   if (opener && !main.contains(document.activeElement)) refocus(opener); });
 function go(to) { tab = to; order = null; hideToast(); main.replaceChildren(); render(); scrollTo(0, 0); }
 for (const b of document.querySelectorAll("[data-go]")) b.onclick = () => { if (b.dataset.go === "today") day = now; go(b.dataset.go); };
