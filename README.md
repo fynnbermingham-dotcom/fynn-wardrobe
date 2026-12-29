@@ -4,7 +4,7 @@ A phone-first web app for one wardrobe of 98 photographed items. Live at https:/
 
 - **Today:** tap what you have on; every item gets one wear for that day. Fix past days from the week strip or the month, repeat an earlier day or a saved outfit in one tap.
 - **Wrapped:** after every month, season, half year and year, tap-through screens with the days logged, top 5, winner per type, most repeated outfit, S and A items never worn, best cost per wear, and a top 5 picture to share. Winter is December to February. It needs 7 logged days for a month, 14 for a season, 30 for a half year or year.
-- **Clothes:** everything you own with its wears as tally stitches, sorted by most, least or longest ago. Add what you paid to see and sort by cost per wear. Backup and restore live at the bottom.
+- **Clothes:** everything you own with its wears as tally stitches, sorted by most, least or longest ago. Add what you paid to see and sort by cost per wear. "Backup" at the top of every page saves or loads a copy.
 - **Tiers:** the S to F ranking, by drag and drop. After 14 logged days in a season it points out where the tiers and the wears disagree.
 - **Outfits:** feels-like temperature and occasion in, an outfit from your own clothes out. Pin pieces and change the rest.
 
