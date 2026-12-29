@@ -9,7 +9,7 @@
     "build:single": "tsc --noEmit && vite build --mode single",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "tsx scripts/engine-test.ts"
+    "test": "tsx scripts/engine-test.ts && tsx scripts/tiers-test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

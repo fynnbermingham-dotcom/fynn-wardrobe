@@ -16,6 +16,10 @@ npm test             # outfit-engine and tagging sanity checks
 
 To install on iPhone: deploy `dist/` to any HTTPS host, open it in Safari, tap Share, then "Add to Home Screen". It runs full screen and works offline (service worker in `public/sw.js`). The live camera ("Rapid capture") also needs HTTPS.
 
+## Top Drawer (clothes ranking)
+
+A second, separate page in `public/tiers/`, served at `/tiers/`: 97 photographed items to rank from S to F, per type or all together. Plain HTML, CSS and JavaScript, no build step. Rankings are kept in `localStorage` under `fynn-tiers-v1` (`{ v, tiers: { S: [itemId], … }, updated }`, best first), so the main app can read them. "Save a copy" exports the same data as JSON with item names. Item data is in `items.js`, the ranking rules in `logic.js` (tested by `scripts/tiers-test.ts`).
+
 ## Vision AI (Claude or Gemini)
 
 Open **AI & data** (gear icon) and pick a provider:

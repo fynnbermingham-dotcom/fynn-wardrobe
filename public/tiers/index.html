@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Top Drawer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A tier list of my own clothes, from S to F.">
+<meta name="theme-color" content="#3a0b19">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Top Drawer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="rank">
+<header class="top">
+  <h1 class="brand">Top Drawer</h1>
+  <nav class="views" aria-label="View">
+    <button type="button" data-go="rank">Rank</button>
+    <button type="button" data-go="list">Tier list</button>
+  </nav>
+</header>
+<div class="tape" id="tape" role="progressbar" aria-label="Clothes ranked" aria-valuemin="0"><div class="tape-out"></div><p class="tape-n"></p></div>
+<div class="types" id="types" role="group" aria-label="Type of clothing"></div>
+<main>
+  <section class="rank" id="rank" aria-label="Rank one item">
+    <div class="hang" id="hang"></div>
+    <p class="ask" id="ask">How much do you like wearing it?</p>
+    <div class="sizes" id="sizes" role="group" aria-label="Tier"></div>
+    <div class="after"><p id="last" aria-live="polite"></p><button type="button" id="undo" class="plain">Undo</button><button type="button" id="skip" class="plain">Skip</button></div>
+  </section>
+  <section class="list" id="list" aria-label="Tier list">
+    <div id="rows"></div>
+    <div class="copy">
+      <p>Your ranking is saved on this device. Save a copy to keep it safe or move it to another one.</p>
+      <button type="button" id="save" class="satin">Save a copy</button>
+      <button type="button" id="load" class="satin">Load a copy</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+  </section>
+</main>
+<dialog id="sheet" aria-labelledby="sheet-name"></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<noscript>Top Drawer needs JavaScript to rank your clothes.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
