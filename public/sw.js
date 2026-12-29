@@ -1,25 +1,20 @@
-// Fynn service worker: cache-first app shell, network for API calls.
-const CACHE = "fynn-v3";
-self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "./index.html", "./manifest.webmanifest", "./icon.svg"])).then(() => self.skipWaiting()));
-});
-self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
-});
+// Worn In works offline: page files come from the network first, photos and fonts from the cache first.
+const CACHE = "worn-in-v1";
+const SHELL = ["./", "index.html", "manifest.webmanifest", "app/style.css", "app/main.js", "app/store.js", "app/outfit.js", "app/tags.js", "app/seed.js",
+  "tiers/items.js", "tiers/logic.js", "tiers/fonts/anybody.woff2", "tiers/fonts/barlow-500.woff2", "tiers/fonts/barlow-700.woff2"];
+self.addEventListener("install", (e) => e.waitUntil(
+  caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
+self.addEventListener("activate", (e) => e.waitUntil((async () => {
+  // The old Fynn app served itself from this cache first. Clear it and reload its open pages, or they keep showing the old app.
+  const old = (await caches.keys()).filter((k) => k.startsWith("fynn-") || (k.startsWith("worn-in-") && k !== CACHE));
+  await Promise.all(old.map((k) => caches.delete(k)));
+  await self.clients.claim();
+  if (old.some((k) => k.startsWith("fynn-"))) for (const c of await self.clients.matchAll({ type: "window" })) c.navigate(c.url).catch(() => {});
+})()));
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET") return;
-  if (/anthropic\.com|googleapis\.com$/.test(url.hostname) && !url.hostname.startsWith("fonts")) return;
-  e.respondWith(
-    caches.match(e.request).then((hit) => {
-      const net = fetch(e.request).then((res) => {
-        if (res.ok && (url.origin === location.origin || url.hostname.includes("fonts"))) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return res;
-      }).catch(() => hit || caches.match("./index.html"));
-      return hit || net;
-    }),
-  );
+  if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  const keep = (res) => { if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy))); } return res; };
+  if (/\/(img|fonts)\//.test(url.pathname)) e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then(keep)));
+  else e.respondWith(fetch(e.request).then(keep).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });

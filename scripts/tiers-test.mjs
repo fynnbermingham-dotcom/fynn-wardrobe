@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-// @ts-ignore plain JS module served as is
+
 import * as L from "../public/tiers/logic.js";
-// @ts-ignore
+
 import { ITEMS, TYPES } from "../public/tiers/items.js";
 
-type Item = { id: number; type: string; name: string; alt?: boolean };
-const items = ITEMS as Item[];
+
+const items = ITEMS;
 const ids = items.map((i) => i.id);
 
 // wardrobe data
 assert.equal(items.length, 97);
 assert.deepEqual([...ids].sort((a, b) => a - b), Array.from({ length: 97 }, (_, i) => i + 1));
 for (const i of items) {
-  assert(TYPES.some((t: { id: string }) => t.id === i.type), i.name);
+  assert(TYPES.some((t) => t.id === i.type), i.name);
   for (const f of [`${i.id}`, `s/${i.id}`, ...(i.alt ? [`${i.id}b`] : [])]) assert(existsSync(`public/tiers/img/${f}.webp`), f);
 }
 

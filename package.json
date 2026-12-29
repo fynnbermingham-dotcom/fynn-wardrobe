@@ -1,32 +1,11 @@
 {
   "name": "fynn-wardrobe",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "build:single": "tsc --noEmit && vite build --mode single",
-    "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx scripts/engine-test.ts && tsx scripts/tiers-test.ts"
-  },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^1.20.0",
-    "@mediapipe/tasks-vision": "^1.4.0",
-    "onnxruntime-web": "^1.31.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
-    "@types/react": "^18.3.32",
-    "@types/react-dom": "^18.3.7",
-    "@vitejs/plugin-react": "^6.3.1",
-    "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.2",
-    "vite-plugin-singlefile": "^2.3.4"
+    "dev": "python3 -m http.server 5173 --directory public",
+    "build": "node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.cpSync('public','dist',{recursive:true})\"",
+    "test": "node scripts/tiers-test.mjs && node scripts/app-test.mjs"
   }
 }
