@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Worn In</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="What I own, how much I like it and how often I wear it.">
+<meta name="theme-color" content="#3a0b19">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Worn In">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="tiers/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app/style.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="brand">Worn In</h1>
+  <nav class="tabs" aria-label="Main">
+    <button type="button" data-go="today">Today</button>
+    <button type="button" data-go="clothes">Clothes</button>
+    <button type="button" data-go="tiers">Tiers</button>
+    <button type="button" data-go="outfits">Outfits</button>
+  </nav>
+</header>
+<div id="notes"></div>
+<main id="main" tabindex="-1"></main>
+<dialog id="sheet" aria-labelledby="sheet-name"></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>
+<noscript>Worn In needs JavaScript to count what you wear.</noscript>
+<script type="module" src="app/main.js"></script>
+</body>
+</html>

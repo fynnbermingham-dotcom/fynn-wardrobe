@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import * as S from "../public/app/store.js";
+import * as O from "../public/app/outfit.js";
+import { TAGS } from "../public/app/tags.js";
+import { SEED } from "../public/app/seed.js";
+import { ITEMS } from "../public/tiers/items.js";
+import { parse, tierOf, countRanked } from "../public/tiers/logic.js";
+
+const ids = ITEMS.map((i) => i.id), by = (id) => ITEMS.find((i) => i.id === id);
+const tiers = parse(JSON.stringify(SEED), ids);
+assert.equal(countRanked(tiers, ITEMS), 97);
+assert.equal(TAGS.size, 97);
+for (const id of ids) { const t = TAGS.get(id); assert(t && t.w >= 1 && t.w <= 3 && t.d >= 1 && t.d <= 4 && /^[a-z]+$/.test(t.c), `tag ${id}`); }
+
+// dates are local; the small hours belong to the evening before
+assert.equal(S.today(new Date(2026, 11, 29, 23, 59)), "2026-12-29");
+assert.equal(S.today(new Date(2026, 11, 30, 3, 59)), "2026-12-29");
+assert.equal(S.today(new Date(2026, 11, 30, 4, 0)), "2026-12-30");
+assert.equal(S.today(new Date(2027, 0, 1, 1)), "2026-12-31");
+assert.equal(S.shift("2027-03-28", 1), "2027-03-29");
+assert.equal(S.shift("2027-01-01", -1), "2026-12-31");
+
+// a day is a set
+let log = S.add(S.emptyLog(), "2026-12-29", [1, 4]);
+log = S.add(log, "2026-12-29", [4, 82]);
+assert.deepEqual(log.days["2026-12-29"], [1, 4, 82]);
+log = S.add(log, "2026-12-30", [4]);
+assert.equal(S.wears(log).get(4).length, 2);
+assert.equal(S.daysOff(log, 1), 1); assert.equal(S.daysOff(log, 4), 0); assert.equal(S.daysOff(log, 50), 2);
+log = S.drop(log, "2026-12-30", 4);
+assert.deepEqual(S.loggedDays(log), ["2026-12-29"]);
+
+// outfits: same pieces in another order are the same outfit
+let o = S.saveOutfit(S.saveOutfit(log, [1, 4]), [4, 1]);
+assert.equal(o.outfits.length, 1);
+assert.equal(S.dropOutfit(o, [4, 1]).outfits.length, 0);
+
+// backup: comes back whole, phone days win, junk is dropped or refused
+const phone = S.add(S.emptyLog(), "2026-12-29", [1]);
+const copy = S.saveOutfit(S.add(S.add(S.emptyLog(), "2026-12-29", [2]), "2026-12-20", [3]), [3, 4]);
+const back = JSON.parse(S.backupText(copy, tiers));
+assert.deepEqual(S.cleanLog(back.log, ids), copy);
+const both = S.mergeLog(phone, copy);
+assert.deepEqual(both.days, { "2026-12-20": [3], "2026-12-29": [1] });
+assert.deepEqual(both.outfits, [[3, 4]]);
+assert.deepEqual(S.cleanLog({ days: { "2026-02-31": [1], x: [1], "2026-02-01": [1, 1, 999, "2"] } }, ids).days, { "2026-02-01": [1] });
+for (const bad of [null, [], {}, { days: [] }, { days: 3 }]) assert.throws(() => S.cleanLog(bad, ids));
+
+// like versus wear stays quiet until there is enough to go on
+let l = S.emptyLog();
+for (let d = 0; d < 13; d++) l = S.add(l, S.shift("2026-12-29", d), [4, 5]);
+assert.equal(S.disagreements(l, tiers, ITEMS, TAGS, "2027-01-10").ready, false);
+l = S.add(l, "2027-01-11", [4, 5]);
+const dis = S.disagreements(l, tiers, ITEMS, TAGS, "2027-01-11");
+assert(dis.ready && dis.loved.some((i) => i.id === 71) && !dis.loved.some((i) => i.id === 4));
+assert(!dis.loved.some((i) => i.id === 40), "summer shorts are not blamed in January");
+assert.equal(dis.workhorses.some((i) => i.id === 5), "CDEF".includes(tierOf(tiers, 5)));
+assert(S.backupDue(l));
+
+assert.equal(S.seasonStart("2027-03-28"), "2026-11-01"); assert.equal(S.seasonStart("2027-01-02"), "2026-11-01"); assert.equal(S.seasonStart("2027-05-09"), "2027-04-01"); assert.equal(S.seasonStart("2027-08-31"), "2027-06-01");
+assert.deepEqual(S.mergeLog(phone, { ...copy, gone: [9] }).gone, [], "an old copy does not remove what was put back");
+assert.deepEqual(S.mergeLog(S.emptyLog(), { ...copy, gone: [9] }).gone, [9]);
+
+// outfits: every temperature and occasion gives one piece per slot, never an F, never shorts in the cold
+let seed = 7; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (const [occasion] of O.OCCASIONS) for (let temp = -10; temp <= 35; temp++) for (let n = 0; n < 4; n++) {
+  const ctx = { items: ITEMS, tags: TAGS, tiers, log: S.emptyLog(), temp, occasion };
+  const { items, bent } = O.make(ctx, { random });
+  const slots = items.map(O.slotOf), at = `${occasion} ${temp}: ${items.map((i) => i.name)}`;
+  assert.equal(new Set(slots).size, slots.length, at);
+  for (const s of O.layers(temp)) assert(slots.includes(s), `${s} missing, ${at}`);
+  assert(items.every((i) => tierOf(tiers, i.id) !== "F"), at);
+  if (temp < 23) assert(!items.some((i) => i.type === "shorts"), at);
+  if (occasion === "smart" && !bent) assert(items.every((i) => TAGS.get(i.id).d >= 3), at);
+  if (occasion === "smart") assert(!items.some((i) => i.type === "shorts"), at);
+  if (occasion === "sport") assert(![71, 78].some((x) => items.includes(by(x))) && items.every((i) => O.slotOf(i) !== "shoes" || TAGS.get(i.id).sport), at);
+  const c = O.clash(items, TAGS); assert(c.loud.length <= 2 && c.patterns <= 2, at);
+  assert(O.reasons(items, ctx, bent).length <= 4);
+}
+const ctx = { items: ITEMS, tags: TAGS, tiers, log: { ...S.emptyLog(), gone: [71, 78] }, temp: 0, occasion: "casual" };
+for (let n = 0; n < 20; n++) { const got = O.make(ctx, { keep: [by(93)], random }).items; assert(got.includes(by(93)) && !got.some((i) => [71, 78].includes(i.id))); }
+
+// everything the offline copy lists exists
+const sw = readFileSync("public/sw.js", "utf8");
+for (const [, f] of sw.matchAll(/"([\w./-]+\.(?:js|css|html|woff2|webmanifest|png))"/g)) assert(existsSync("public/" + f), f);
+console.log("app: ok");
