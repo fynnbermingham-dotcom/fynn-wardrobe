@@ -103,7 +103,8 @@ function sizeLabels(onPick, pressed) {
   return el("div", { className: "sizes", role: "group", ariaLabel: "Tier" }, TIERS.map((t) =>
     button(t, () => onPick(t), "", { data: { tier: t }, title: CARE[t], ariaLabel: `${t}: ${CARE[t]}`, ariaPressed: String(t === pressed) })));
 }
-const lastWorn = (days) => { const d = days?.at(-1); return !d ? "Not worn yet" : d === now ? "Worn today" : d === S.shift(now, -1) ? "Worn yesterday" : `Last worn ${shortDay(d)}`; };
+const lastWorn = (days, id) => { const d = days?.at(-1); return !d ? (log.before[id] ? "Only worn before the app" : "Not worn yet") : d === now ? "Worn today" : d === S.shift(now, -1) ? "Worn yesterday" : `Last worn ${shortDay(d)}`; };
+const euro = (cents, whole = false) => (cents / 100).toLocaleString("en-GB", { style: "currency", currency: "EUR", minimumFractionDigits: whole && cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
 const mine = () => ITEMS.filter((i) => !log.gone.includes(i.id));
 /** A day as a strip of cloth: one band per item, in its tier colour. */
 function cloth(items) {
@@ -200,26 +201,74 @@ function openMonth(month) {
 }
 
 /* ---------- clothes ---------- */
-const SORTS = [["most", "Most worn"], ["least", "Least worn"], ["ago", "Longest ago"], ["tier", "By tier"]];
+const SORTS = [["most", "Most worn"], ["least", "Least worn"], ["cheap", "Cheapest per wear"], ["dear", "Priciest per wear"], ["ago", "Longest ago"], ["tier", "By tier"]];
 let sort = "most", type = "all";
 function viewClothes() {
   const w = S.wears(log), days = S.loggedDays(log), all = mine();
   const n = (i) => w.get(i.id)?.length ?? 0, last = (i) => w.get(i.id)?.at(-1) ?? "";
   const rank = new Map(TIERS.flatMap((t) => tiers.tiers[t]).map((id, x) => [id, x])), r = (i) => rank.get(i.id) ?? 99;
-  const by = { most: (a, b) => n(b) - n(a) || r(a) - r(b), least: (a, b) => n(a) - n(b) || r(a) - r(b), ago: (a, b) => last(a).localeCompare(last(b)) || r(a) - r(b), tier: (a, b) => r(a) - r(b) };
+  const by = { most: (a, b) => n(b) - n(a) || r(a) - r(b), least: (a, b) => n(a) - n(b) || r(a) - r(b), ago: (a, b) => last(a).localeCompare(last(b)) || r(a) - r(b), tier: (a, b) => r(a) - r(b), cheap: S.byCost(log, false, w), dear: S.byCost(log, true, w) };
+  const byPrice = sort === "cheap" || sort === "dear", priced = all.filter((i) => i.id in log.paid).length;
   const show = all.filter((i) => type === "all" || i.type === type).sort(by[sort]);
   const touched = all.filter((i) => n(i)).length;
   const box = el("section", { className: "clothes", ariaLabel: "All clothes" },
     el("h2", { className: "big-line" }, el("b", {}, String(touched)), ` of ${all.length} worn`, el("small", {}, days.length ? `since ${shortDay(days[0])}, over ${plural(days.length, "logged day")}` : "Your counts start with the first day you log.")),
+    el("div", { className: "price-bar" }, el("p", {}, priced ? `${priced} of ${all.length} have a price` : "Add what you paid to see what each wear costs."), button(priced ? "Edit prices" : "Add prices", openPrices, "satin")),
     el("div", { className: "sorts", role: "group", ariaLabel: "Sort" }, SORTS.map(([id, name]) => button(name, () => { sort = id; render(); }, "", { ariaPressed: String(sort === id) }))),
     el("div", { className: "types", role: "group", ariaLabel: "Type of clothing" }, [{ id: "all", name: "Everything" }, ...TYPES].map((t) => button(t.name, () => { type = t.id; render(); }, "", { ariaPressed: String(type === t.id), data: { type: t.id } }))),
-    el("div", { className: "stock" }, show.map((i) => el("button", { type: "button", className: "entry", data: { id: i.id }, onclick: () => openItem(i.id), ariaLabel: `${i.name}, tier ${tierOf(tiers, i.id) ?? "none"}, ${plural(n(i), "wear")}. ${lastWorn(w.get(i.id))}` },
-      patch(i), el("span", { className: "entry-text" }, el("b", {}, i.name), n(i) ? tally(n(i)) : null, el("small", {}, lastWorn(w.get(i.id)))), el("span", { className: "count" }, String(n(i)))))),
+    el("div", { className: "stock" }, show.map((i) => { const c = S.cost(log, i.id, w), per = c.paid === null ? "" : c.each === null ? `${euro(c.paid, true)}, no wears yet` : `${euro(c.each)} per wear`; return el("button", { type: "button", className: "entry", data: { id: i.id }, onclick: () => openItem(i.id), ariaLabel: `${i.name}, tier ${tierOf(tiers, i.id) ?? "none"}, ${plural(n(i), "wear")}. ${lastWorn(w.get(i.id), i.id)}${per ? `. ${per}` : ""}` },
+      patch(i), el("span", { className: "entry-text" }, el("b", {}, i.name), n(i) ? tally(n(i)) : null, el("small", {}, lastWorn(w.get(i.id), i.id)), byPrice ? (c.paid === null ? null : el("small", {}, c.total ? `${euro(c.paid, true)} over ${plural(c.total, "wear")}` : "Full price until the first wear")) : per ? el("small", {}, per) : null),
+      byPrice ? el("span", { className: "count each" }, c.paid === null ? "No price" : euro(c.each ?? c.paid)) : el("span", { className: "count" }, String(n(i)))); })),
     log.gone.length ? el("details", { className: "gone" }, el("summary", {}, `No longer mine (${log.gone.length})`), el("div", { className: "stock" }, log.gone.map((id) => byId.get(id)).map((i) => el("div", { className: "entry" }, patch(i), el("span", { className: "entry-text" }, el("b", {}, i.name), el("small", {}, plural(n(i), "wear"))), button("Put back", () => { change((l) => ({ log: { ...l, gone: l.gone.filter((x) => x !== i.id) } })); order = null; render(); toast(`${i.name} is back`, true); }, "plain"))))) : null,
     el("div", { className: "copy" }, el("h3", {}, "Backup"),
-      el("p", {}, `Your wears and tiers are saved on this phone only. ${log.backup ? `Last backup: ${shortDay(log.backup.day)}.` : "You have no backup yet."}`),
+      el("p", {}, `Your wears, prices and tiers are saved on this phone only. ${log.backup ? `Last backup: ${shortDay(log.backup.day)}.` : "You have no backup yet."}`),
       button("Save a backup", backup), button("Load a backup", () => $("#file").click())));
   return box;
+}
+
+/* ---------- what it cost ---------- */
+let flush = () => {}; // saves what is still being typed when the sheet closes or the app goes to the background
+/** The two boxes for one item. They save when you leave them; `after` runs when something changed. */
+function costBoxes(item, after = () => {}) {
+  const c = S.cost(log, item.id), err = el("p", { className: "cost-err", id: `err-${item.id}`, role: "alert" });
+  const box = (label, value, mode, hint) => el("input", { type: "text", inputMode: mode, value, placeholder: hint, autocomplete: "off", enterKeyHint: "next", ariaLabel: `${label}, ${item.name}`, ariaDescribedby: err.id });
+  const paid = box("Price paid in euros", c.paid === null ? "" : (c.paid / 100).toFixed(c.paid % 100 ? 2 : 0), "decimal", "\u2013");
+  const before = box("Wears before the app", c.before || "", "numeric", "0");
+  let seen = paid.value + "|" + before.value; // only what was typed here is saved, never an old value over a newer one
+  const save = () => {
+    const text = paid.value + "|" + before.value;
+    if (text === seen) return;
+    seen = text;
+    const p = S.parsePrice(paid.value), b = S.parseBefore(before.value), was = S.cost(log, item.id);
+    paid.setAttribute("aria-invalid", String(Number.isNaN(p))); before.setAttribute("aria-invalid", String(Number.isNaN(b)));
+    err.textContent = Number.isNaN(p) ? "Type a price like 89.95" : Number.isNaN(b) ? "Type a whole number, like 40" : "";
+    const p2 = Number.isNaN(p) ? was.paid : p, b2 = Number.isNaN(b) ? was.before : b;
+    if (p2 === was.paid && b2 === was.before) return;
+    change((l) => ({ log: S.setCost(l, item.id, p2, b2) }));
+    after();
+  };
+  paid.onchange = before.onchange = save;
+  const node = el("div", { className: "cost-boxes" }, el("label", {}, el("span", {}, "Paid \u20ac"), paid), el("label", {}, el("span", {}, "Worn before"), before), err);
+  return { node, save };
+}
+function openPrices() {
+  const all = mine(), had = new Set(Object.keys(log.paid).map(Number)), saves = [];
+  const count = el("p", { role: "status" });
+  const tell = () => { count.textContent = `${all.filter((i) => i.id in log.paid).length} of ${all.length} filled in`; };
+  const line = (i) => { const c = costBoxes(i, tell); saves.push(c.save); return el("div", { className: "price-row", data: { id: i.id } }, patch(i), el("div", {}, el("b", {}, i.name), c.node)); };
+  const part = (name, list) => (list.length ? [el("h3", {}, name), ...list.map(line)] : []);
+  const list = el("div", { className: "price-list" },
+    TYPES.flatMap((t) => part(t.name, all.filter((i) => i.type === t.id && !had.has(i.id)))), part("Already filled in", all.filter((i) => had.has(i.id))));
+  // Enter goes to the next box, so the whole list can be typed in one go.
+  list.onkeydown = (e) => { if (e.key !== "Enter" || e.target.tagName !== "INPUT") return; e.preventDefault(); const boxes = [...list.querySelectorAll("input")]; (boxes[boxes.indexOf(e.target) + 1] ?? $(".price-top button", sheet)).focus(); };
+  tell();
+  sheet.className = "prices";
+  sheet.replaceChildren(
+    el("div", { className: "price-top" }, el("div", {}, el("h2", { id: "sheet-name" }, "What did you pay?"), count), button("Done", () => sheet.close())),
+    el("p", { className: "price-help" }, "Skip what you don't know. \"Worn before\" is a rough guess of the wears before you started logging. It only counts for the cost per wear."), list);
+  flush = () => saves.forEach((s) => s());
+  show();
+  sheet.scrollTop = 0;
 }
 
 /* ---------- item sheet ---------- */
@@ -227,18 +276,27 @@ function openItem(id) {
   const item = byId.get(id);
   let back = false;
   const draw = () => {
+    flush();
     const days = S.wears(log).get(id) ?? [], t = tierOf(tiers, id), onDay = S.worn(log, day).includes(id);
     const img = pic(item, true, back);
     img.alt = `${item.name}. ${item.note}.`;
+    const per = el("p", { role: "status" }), tellCost = () => {
+      const c = S.cost(log, id);
+      per.replaceChildren(...(c.paid === null ? ["Add the price to see what each wear costs."] : c.each === null ? [el("b", {}, euro(c.paid, true)), " not worn yet"]
+        : [el("b", {}, euro(c.each)), ` per wear, ${euro(c.paid, true)} over ${plural(c.total, "wear")}`]));
+    };
+    const boxes = costBoxes(item, () => { tellCost(); render(); });
+    tellCost(); flush = boxes.save;
     sheet.className = "item";
     sheet.replaceChildren(
       el("article", { className: "tag", data: tierData(id) }, el("span", { className: "hole", ariaHidden: "true" }), el("div", { className: "tag-pic" }, img),
         el("div", { className: "tag-text" }, el("h2", { id: "sheet-name" }, item.name), el("p", {}, item.note)),
         item.alt ? button("Turn over", () => { back = !back; draw(); $(".flip", sheet).focus(); }, "flip") : null),
-      el("div", { className: "wears" }, el("p", {}, el("b", {}, plural(days.length, "wear")), ` ${lastWorn(days)}`), days.length ? tally(days.length) : null,
+      el("div", { className: "wears" }, el("p", {}, el("b", {}, plural(days.length, "wear")), ` ${lastWorn(days, id)}`), days.length ? tally(days.length) : null,
         days.length > 1 ? el("details", {}, el("summary", {}, "All dates"), el("p", {}, [...days].reverse().map(shortDay).join(", "))) : null),
       sizeLabels((to) => { if (to !== t) { change((_, x) => ({ tiers: place(x, id, to) })); render(); } draw(); $(`.sizes [data-tier="${to}"]`, sheet).focus(); }, t),
       el("p", { className: "care-line" }, t ? CARE[t] : "Not ranked yet"),
+      el("div", { className: "wears cost" }, per, boxes.node),
       el("div", { className: "sheet-end" },
         log.gone.includes(id) ? el("span", {}, "No longer yours") : button("Not mine any more", () => { sheet.close(); change((l) => ({ log: { ...l, gone: [...new Set([...l.gone, id])] } })); order = null; render(); toast(`${item.name} is out of your wardrobe. Its wears are kept.`, true); }, "plain"),
         button(`${onDay ? "Not worn" : "Wore it"} ${day === now ? "today" : shortDay(day)}`, () => { change((l) => ({ log: onDay ? S.drop(l, day, id) : S.add(l, day, [id]) })); render(); draw(); $(".sheet-end .satin", sheet).focus(); }),
@@ -415,10 +473,11 @@ $("#file").onchange = async (e) => {
   } catch { return toast("That is not a Worn In backup or a Top Drawer copy"); }
   const days = copyLog ? S.loggedDays(copyLog) : [], extra = days.filter((d) => !log.days[d]).length;
   const nTiers = TIERS.reduce((s, t) => s + copyTiers.tiers[t].length, 0);
+  const nPaid = Object.keys(copyLog?.paid ?? {}).length;
   sheet.className = "ask-load";
   const load = (withTiers) => { sheet.close(); change((l) => ({ log: copyLog ? S.mergeLog(l, copyLog) : l, tiers: withTiers ? copyTiers : tiers })); lost.clear(); order = null; look = null; render(); toast("Backup loaded", true); };
   sheet.replaceChildren(el("h2", { id: "sheet-name" }, "Load this copy?"),
-    copyLog ? el("p", {}, `It has ${plural(days.length, "logged day")}${days.length ? `, up to ${shortDay(days.at(-1))}` : ""}. ${extra ? `${plural(extra, "day")} missing on this phone will be added.` : "This phone already has all of them."} Days you logged here stay as they are.`) : el("p", {}, `This is a Top Drawer ranking with ${nTiers} items. It has no wears in it.`),
+    copyLog ? el("p", {}, `It has ${plural(days.length, "logged day")}${days.length ? `, up to ${shortDay(days.at(-1))}` : ""}. ${extra ? `${plural(extra, "day")} missing on this phone will be added.` : "This phone already has all of them."} Days you logged here stay as they are.${nPaid ? ` It also has ${plural(nPaid, "price")}; only the ones missing here are added.` : ""}`) : el("p", {}, `This is a Top Drawer ranking with ${nTiers} items. It has no wears in it.`),
     el("div", { className: "acts" }, nTiers ? button(copyLog ? "Add days and use its tiers" : "Use these tiers", () => load(true)) : null, copyLog ? button("Add days, keep my tiers", () => load(false)) : null, button("Cancel", () => sheet.close(), "plain")));
   show();
 };
@@ -429,7 +488,7 @@ function renderNotes() {
   const note = saveFailed ? el("p", {}, "This browser is not saving your changes. Save a backup from Clothes before you close it.")
     : lost.size ? el("p", {}, `Your saved ${lost.has(S.LOG_KEY) ? "wears" : "tiers"} could not be read, so ${lost.has(S.LOG_KEY) ? "the counts start at zero" : "this shows your ranking of 29 December"}. Load a backup from Clothes if you have one.`)
     : iosTab ? el("p", {}, el("b", {}, "Add this to your home screen first. "), "Tap Share, then Add to Home Screen, and log from there. The icon and Safari each keep their own counts.")
-    : S.backupDue(log) ? el("p", {}, "Your counts are only on this phone. ", button("Save a backup", backup, "plain")) : null;
+    : S.backupDue(log) ? el("p", {}, "Your counts and prices are only on this phone. ", button("Save a backup", backup, "plain")) : null;
   $("#notes").replaceChildren(...(note ? [note] : []));
 }
 
@@ -446,12 +505,12 @@ function hideToast() { $("#toast").hidden = true; }
 const VIEWS = { today: viewToday, clothes: viewClothes, tiers: viewTiers, outfits: viewOutfits };
 function render() {
   const a = document.activeElement, focus = a?.tagName === "BUTTON" && main.contains(a) ? buttonKey(a) : null;
-  const scroll = scrollY, sides = [...document.querySelectorAll(".rail-in, .types, .quick")].map((n) => n.scrollLeft);
+  const scroll = scrollY, sides = [...document.querySelectorAll(".rail-in, .sorts, .types, .quick")].map((n) => n.scrollLeft);
   renderNotes();
   document.body.dataset.tab = tab;
   main.replaceChildren(VIEWS[tab]());
   for (const b of document.querySelectorAll("[data-go]")) b.dataset.go === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
-  document.querySelectorAll(".rail-in, .types, .quick").forEach((n, i) => { n.scrollLeft = sides[i] ?? 0; });
+  document.querySelectorAll(".rail-in, .sorts, .types, .quick").forEach((n, i) => { n.scrollLeft = sides[i] ?? 0; });
   scrollTo(0, scroll);
   if (focus) refocus(focus);
 }
@@ -465,7 +524,11 @@ function show() {
   opener = a?.tagName === "BUTTON" && main.contains(a) ? buttonKey(a) : null;
   sheet.showModal();
 }
-sheet.addEventListener("close", () => { if (opener && !main.contains(document.activeElement)) refocus(opener); });
+sheet.addEventListener("close", () => {
+  const prices = sheet.className === "prices";
+  flush(); flush = () => {};
+  if (prices) render();
+  if (opener && !main.contains(document.activeElement)) refocus(opener); });
 function go(to) { tab = to; order = null; hideToast(); main.replaceChildren(); render(); scrollTo(0, 0); }
 for (const b of document.querySelectorAll("[data-go]")) b.onclick = () => { if (b.dataset.go === "today") day = now; go(b.dataset.go); };
 sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); });
@@ -475,7 +538,7 @@ function wake() {
   if (fresh !== now) { if (sheet.open) sheet.close(); if (day === now) day = fresh; now = fresh; order = null; }
   if (!drag && !sheet.open) { if (!saveFailed) read(); render(); }
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); else wake(); });
 addEventListener("storage", (e) => { if ([S.LOG_KEY, STORE_KEY].includes(e.key)) { past.length = 0; hideToast(); wake(); } });
 setInterval(() => { if (S.today() !== now && !drag) wake(); }, 15000);
 
