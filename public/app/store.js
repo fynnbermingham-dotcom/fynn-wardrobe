@@ -2,7 +2,7 @@
 import { TIERS, tierOf } from "../tiers/logic.js";
 
 export const LOG_KEY = "fynn-wear-v1";
-export const emptyLog = () => ({ v: 1, days: {}, outfits: [], gone: [], backup: null });
+export const emptyLog = () => ({ v: 1, days: {}, outfits: [], gone: [], paid: {}, before: {}, backup: null });
 
 /* ---------- dates: always local YYYY-MM-DD, never UTC ---------- */
 const two = (n) => String(n).padStart(2, "0");
@@ -36,6 +36,41 @@ export function wears(log) {
 export function daysOff(log, id, w = wears(log)) {
   const last = w.get(id)?.at(-1);
   return loggedDays(log).filter((d) => !last || d > last).length;
+}
+
+/* ---------- cost per wear: what was paid, in cents, over every wear ---------- */
+/** "89,95", "€ 89.95", "1.250" or "90,-" to cents. Empty gives null, anything unreadable gives NaN. */
+export function parsePrice(text) {
+  const t = String(text).replace(/[€\s]/g, "").replace(/[.,]-+$/, "");
+  if (!t) return null;
+  const m = /^(\d+|\d{1,3}(?:([.,])\d{3})(?:\2\d{3})*)(?:([.,])(\d{1,2}))?$/.exec(t);
+  if (!m || (m[2] && m[2] === m[3])) return NaN;
+  const cents = Number(m[1].replace(/[.,]/g, "")) * 100 + Number((m[4] ?? "").padEnd(2, "0"));
+  return cents <= MAX_PAID ? cents : NaN;
+}
+/** A rough count of wears from before the app. Empty gives 0, anything unreadable gives NaN. */
+export function parseBefore(text) { const t = String(text).trim(); return !t ? 0 : /^\d{1,4}$/.test(t) ? Number(t) : NaN; }
+const MAX_PAID = 10000000;
+const okPaid = (n) => Number.isInteger(n) && n >= 0 && n <= MAX_PAID;
+const okBefore = (n) => Number.isInteger(n) && n > 0 && n <= 9999;
+export function setCost(log, id, paid, before) {
+  const next = { ...log, paid: { ...log.paid }, before: { ...log.before } };
+  if (okPaid(paid)) next.paid[id] = paid; else delete next.paid[id];
+  if (okBefore(before)) next.before[id] = before; else delete next.before[id];
+  return next;
+}
+/** `each` is null while there is nothing to divide: no price, or no wears. */
+export function cost(log, id, w = wears(log)) {
+  const paid = log.paid[id] ?? null, before = log.before[id] ?? 0, total = before + (w.get(id)?.length ?? 0);
+  return { paid, before, total, each: paid === null || !total ? null : paid / total };
+}
+/** Cheapest per wear first, then what was never worn, then what has no price. `dear` turns the priced ones round. */
+export function byCost(log, dear = false, w = wears(log)) {
+  return (a, b) => {
+    const x = cost(log, a.id, w), y = cost(log, b.id, w);
+    if (x.paid === null || y.paid === null) return (x.paid === null) - (y.paid === null);
+    return ((x.each === null) - (y.each === null) || (x.each ?? x.paid) - (y.each ?? y.paid)) * (dear ? -1 : 1);
+  };
 }
 
 /* ---------- outfits ---------- */
@@ -82,16 +117,18 @@ export function cleanLog(raw, knownIds) {
   for (const [k, v] of Object.entries(raw.days)) { const list = idList(v, known); if (isKey(k) && list.length) out.days[k] = list; }
   out.outfits = (Array.isArray(raw.outfits) ? raw.outfits : []).map((o) => idList(o, known)).filter((o) => o.length);
   out.gone = idList(raw.gone, known);
-  if (raw.backup && isKey(raw.backup.day) && Number.isInteger(raw.backup.logged)) out.backup = { day: raw.backup.day, logged: raw.backup.logged };
+  for (const [key, ok] of [["paid", okPaid], ["before", okBefore]]) for (const [k, n] of Object.entries(raw[key] ?? {})) if (known.has(Number(k)) && ok(n)) out[key][k] = n;
+  if (raw.backup && isKey(raw.backup.day) && Number.isInteger(raw.backup.logged)) out.backup = { day: raw.backup.day, logged: raw.backup.logged, priced: Number.isInteger(raw.backup.priced) ? raw.backup.priced : 0 };
   return out;
 }
-export const markBackup = (log, day) => ({ ...log, backup: { day, logged: loggedDays(log).length } });
+export const markBackup = (log, day) => ({ ...log, backup: { day, logged: loggedDays(log).length, priced: costed(log) } });
+const costed = (log) => new Set([...Object.keys(log.paid), ...Object.keys(log.before)]).size;
 export function backupText(log, tiers) { return JSON.stringify({ app: "worn-in", v: 1, log, tiers }, null, 1); }
-/** Days on this phone always win; the backup only fills in what is missing. */
+/** Days and prices on this phone always win; the backup only fills in what is missing. */
 export function mergeLog(phone, copy) {
   const used = loggedDays(phone).length || phone.gone.length; // an old copy must not take away what was put back here
-  let out = { ...phone, days: { ...copy.days, ...phone.days }, gone: used ? phone.gone : copy.gone, backup: phone.backup ?? copy.backup };
+  let out = { ...phone, days: { ...copy.days, ...phone.days }, gone: used ? phone.gone : copy.gone, paid: { ...copy.paid, ...phone.paid }, before: { ...copy.before, ...phone.before }, backup: phone.backup ?? copy.backup };
   for (const o of [...copy.outfits].reverse()) if (!out.outfits.some((x) => sameSet(x, o))) out = { ...out, outfits: [...out.outfits, o] };
   return out;
 }
-export const backupDue = (log) => loggedDays(log).length - (log.backup?.logged ?? 0) >= NEED_DAYS;
+export const backupDue = (log) => loggedDays(log).length - (log.backup?.logged ?? 0) >= NEED_DAYS || costed(log) - (log.backup?.priced ?? 0) >= 10;

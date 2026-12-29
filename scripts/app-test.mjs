@@ -47,6 +47,25 @@ assert.deepEqual(both.outfits, [[3, 4]]);
 assert.deepEqual(S.cleanLog({ days: { "2026-02-31": [1], x: [1], "2026-02-01": [1, 1, 999, "2"] } }, ids).days, { "2026-02-01": [1] });
 for (const bad of [null, [], {}, { days: [] }, { days: 3 }]) assert.throws(() => S.cleanLog(bad, ids));
 
+// cost per wear: prices as people type them, wears from before the app, and nothing to divide by
+for (const [text, cents] of [["89,95", 8995], ["€ 89.95", 8995], ["1.250", 125000], ["1.250,50", 125050], ["1,250.5", 125050], ["90,-", 9000], ["0", 0], ["", null], ["  ", null], ["1250", 125000]]) assert.equal(S.parsePrice(text), cents, text);
+for (const bad of ["abc", "-5", "12,345,6,7", "1.2.3", "9,9999", "99999999"]) assert(Number.isNaN(S.parsePrice(bad)), bad);
+assert.equal(S.parseBefore(""), 0); assert.equal(S.parseBefore(" 40 "), 40); assert(Number.isNaN(S.parseBefore("4.5")));
+let m = S.setCost(S.add(S.add(S.emptyLog(), "2026-12-28", [71]), "2026-12-29", [71, 4]), 71, 10000, 48);
+assert.deepEqual(S.cost(m, 71), { paid: 10000, before: 48, total: 50, each: 200 });
+assert.equal(S.cost(m, 4).each, null);
+m = S.setCost(S.setCost(m, 4, 5000, 0), 5, 100, 0);
+assert.equal(S.cost(m, 5).each, null, "no wears, nothing to divide");
+const names = [by(1), by(5), by(4), by(71)];
+assert.deepEqual([...names].sort(S.byCost(m)).map((i) => i.id), [71, 4, 5, 1]);
+assert.deepEqual([...names].sort(S.byCost(m, true)).map((i) => i.id), [5, 4, 71, 1]);
+assert.deepEqual(S.cleanLog(JSON.parse(S.backupText(m, tiers)).log, ids), m);
+assert.deepEqual(S.cleanLog({ days: {}, paid: { 1: -5, 2: "9", 999: 100, 3: 100 }, before: { 1: 0, 3: 2.5, 4: 7 } }, ids), { ...S.emptyLog(), paid: { 3: 100 }, before: { 4: 7 } });
+assert.deepEqual(S.mergeLog(S.setCost(S.emptyLog(), 71, 900, 0), m).paid, { 4: 5000, 5: 100, 71: 900 });
+assert.deepEqual(S.setCost(m, 71, null, 0).paid, { 4: 5000, 5: 100 });
+let many = S.emptyLog(); for (let i = 1; i <= 10; i++) many = S.setCost(many, i, 100, 0);
+assert(S.backupDue(many) && !S.backupDue(S.markBackup(many, "2026-12-29")));
+
 // like versus wear stays quiet until there is enough to go on
 let l = S.emptyLog();
 for (let d = 0; d < 13; d++) l = S.add(l, S.shift("2026-12-29", d), [4, 5]);

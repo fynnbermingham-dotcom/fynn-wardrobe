@@ -110,6 +110,8 @@ summary { cursor: pointer; min-height: 44px; display: flex; align-items: center;
 .entry-text small { font-size: 15px; color: var(--thread-dim); }
 .entry .plain { align-self: center; }
 .count { align-self: center; padding: 0 14px; font: 900 30px/1 var(--label); font-variant-numeric: tabular-nums; }
+.count.each { font-size: 20px; font-stretch: 88%; padding-left: 0; }
+.price-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 var(--gut) 12px; max-width: 640px; } .price-bar .satin { flex: none; }
 .tally { display: flex; flex-wrap: wrap; gap: 3px 9px; padding: 2px 0; }
 .tally svg { fill: none; stroke: var(--thread); stroke-width: 2.6; stroke-linecap: round; }
 .gone { margin: 24px 0 0; } .gone summary { margin: 0 var(--gut); }
@@ -179,6 +181,19 @@ dialog::backdrop { background: rgb(18 4 9 / .96); }
 .sizes button { height: 56px; background: var(--woven), var(--t); color: var(--ink); font: 900 20px/1 var(--label); border-bottom: 6px solid rgb(0 0 0 / .22); }
 .sizes button[aria-pressed="true"] { height: 72px; border-bottom-color: var(--ink); }
 .care-line { padding: 6px 2px 8px; }
+.cost { border-top: 2px dashed var(--thread-dim); }
+.cost-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; padding-top: 8px; }
+.cost-boxes label { display: grid; gap: 3px; font-size: 15px; color: var(--thread-dim); min-width: 0; }
+.cost-boxes input { width: 100%; height: 46px; border: 0; border-radius: 0; padding: 0 12px; font: 700 18px/1 var(--body); font-variant-numeric: tabular-nums; background: var(--card); color: var(--ink); }
+.cost-boxes input::placeholder { color: rgb(23 16 15 / .6); }
+.cost-boxes input[aria-invalid="true"] { box-shadow: inset 0 -5px 0 #b3201f; }
+.cost-err { grid-column: 1 / -1; color: var(--S); font-weight: 700; } .cost-err:not(:empty) { padding-top: 5px; }
+.prices { background: var(--lining-deep); height: 96dvh; }
+.price-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: var(--woven), var(--satin); } .price-top h2 { font-size: 21px; font-stretch: 90%; }
+.price-help { padding: 14px 16px 0; color: var(--thread-dim); }
+.price-list { padding: 0 16px 40dvh; } .price-list h3 { font-size: 20px; padding: 24px 0 8px; }
+.price-row { display: flex; gap: 12px; padding: 10px 0; border-top: 2px dashed rgb(211 179 176 / .35); scroll-margin-top: 90px; } .price-row > div:last-child { flex: 1; min-width: 0; } .price-row .patch { flex: none; width: 74px; height: 96px; }
+.price-row input { scroll-margin-top: 130px; }
 .sheet-end { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
 .month, .ask-load { background: var(--lining-deep); padding: 20px 16px 10px; } .month { padding: 20px 8px 10px; } .month > h2, .month > p { padding: 0 8px; } .month h2, .ask-load h2 { font-size: 24px; margin-bottom: 6px; } .ask-load .acts { padding: 16px 0 8px; }
 .quilt { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 16px 0 10px; } .quilt .day:first-child { grid-column-start: var(--lead); } .quilt .wd { display: none; }
