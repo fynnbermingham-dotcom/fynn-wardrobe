@@ -223,7 +223,7 @@ function viewClothes() {
     log.gone.length ? el("details", { className: "gone" }, el("summary", {}, `No longer mine (${log.gone.length})`), el("div", { className: "stock" }, log.gone.map((id) => byId.get(id)).map((i) => el("div", { className: "entry" }, patch(i), el("span", { className: "entry-text" }, el("b", {}, i.name), el("small", {}, plural(n(i), "wear"))), button("Put back", () => { change((l) => ({ log: { ...l, gone: l.gone.filter((x) => x !== i.id) } })); order = null; render(); toast(`${i.name} is back`, true); }, "plain"))))) : null,
     el("div", { className: "copy" }, el("h3", {}, "Backup"),
       el("p", {}, `Your wears, prices and tiers are saved on this phone only. ${log.backup ? `Last backup: ${shortDay(log.backup.day)}.` : "You have no backup yet."}`),
-      button("Save a backup", backup), button("Load a backup", () => $("#file").click())));
+      button("Save or load a backup", openBackup)));
   return box;
 }
 
@@ -446,32 +446,59 @@ function viewOutfits() {
 }
 
 /* ---------- backup ---------- */
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+/** Messages go in the sheet while it is open, because it covers the toast. */
+function tell(text) { const at = sheet.open && $(".backup-says", sheet); if (at) at.textContent = text; else toast(text); }
+const nPrices = (l) => Object.keys(l.paid).length;
+const copyText = () => S.backupText(S.markBackup(log, now), tiers);
+function openBackup() {
+  sheet.className = "backup";
+  const paste = el("textarea", { rows: 3, ariaLabel: "Paste a copied backup", placeholder: "Paste a copied backup here", autocomplete: "off", spellcheck: false });
+  sheet.replaceChildren(
+    el("h2", { id: "sheet-name" }, "Backup"),
+    el("p", {}, `On this device: ${plural(S.loggedDays(log).length, "logged day")}, ${plural(nPrices(log), "price")} and your tiers. ${log.backup ? `Last backup: ${shortDay(log.backup.day)}.` : "No backup yet."}`),
+    button("Save a backup", backup, "satin main-act"),
+    ...(ios ? [el("p", { className: "hint" }, "Choose Save to Files in the menu that opens.")] : []),
+    el("p", { className: "backup-says", role: "status" }),
+    el("div", { className: "acts" }, button("Load a backup", () => $("#file").click()), button("Copy as text", copyBackup)),
+    el("details", {}, el("summary", {}, "Load from copied text"), paste, button("Load this text", () => loadText(paste.value))),
+    el("div", { className: "sheet-end" }, el("span", {}), button("Close", () => sheet.close(), "plain")));
+  show();
+}
+async function copyBackup() {
+  const text = copyText();
+  try { await navigator.clipboard.writeText(text); tell("Copied. Paste it into Notes to keep it."); } catch { tell("Copying did not work here. Use Save a backup."); }
+}
 async function backup() {
-  const text = S.backupText(S.markBackup(log, now), tiers), base = `worn-in-${now}`;
-  const done = () => { change((l) => ({ log: S.markBackup(l, now) })); past.length = 0; render(); };
+  const text = copyText(), base = `worn-in-${now}`;
+  const done = (says) => { change((l) => ({ log: S.markBackup(l, now) })); past.length = 0; render(); if (sheet.open && sheet.className === "backup") openBackup(); tell(says); };
   if (matchMedia("(pointer: coarse)").matches && navigator.canShare) {
     // Not every phone shares .json files; plain text always goes through.
     for (const [ext, mime] of [["json", "application/json"], ["txt", "text/plain"]]) {
       const file = new File([text], `${base}.${ext}`, { type: mime });
       if (!navigator.canShare({ files: [file] })) continue;
-      try { await navigator.share({ files: [file] }); done(); return; } catch (err) { if (err.name === "AbortError") return; }
+      try { await navigator.share({ files: [file] }); return done("Backup saved"); } catch (err) { if (err.name === "AbortError") return tell("Not saved: the menu was closed."); }
     }
   }
+  // A download link in an iPhone home-screen app can open a page with no way back (WebKit bug 236943).
+  if (ios) { if (!sheet.open) openBackup(); return tell("The save menu did not open. Use Copy as text and paste it into Notes."); }
   const a = el("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: `${base}.json` });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  done(); toast(`Saved as ${base}.json`);
+  done(`Saved as ${base}.json`);
 }
 $("#file").onchange = async (e) => {
   const file = e.target.files[0];
   e.target.value = "";
-  if (!file) return;
+  if (file) loadText(await file.text());
+};
+function loadText(text) {
   let copyLog, copyTiers;
   try {
-    const raw = JSON.parse(await file.text());
+    const raw = JSON.parse(text);
     if (raw?.app === "worn-in") copyLog = S.cleanLog(raw.log, ids);
     copyTiers = parse(JSON.stringify(raw.app === "worn-in" ? raw.tiers : raw), ids);
-  } catch { return toast("That is not a Worn In backup or a Top Drawer copy"); }
+  } catch { return tell("That is not a Worn In backup or a Top Drawer copy"); }
   if (TIERS.some((t) => copyTiers.tiers[t].length)) copyTiers = S.arrive(copyLog ?? S.emptyLog(), copyTiers, ADDED).tiers; // an older copy does not know the newer items
   const days = copyLog ? S.loggedDays(copyLog) : [], extra = days.filter((d) => !log.days[d]).length;
   const nTiers = TIERS.reduce((s, t) => s + copyTiers.tiers[t].length, 0);
@@ -482,7 +509,9 @@ $("#file").onchange = async (e) => {
     copyLog ? el("p", {}, `It has ${plural(days.length, "logged day")}${days.length ? `, up to ${shortDay(days.at(-1))}` : ""}. ${extra ? `${plural(extra, "day")} missing on this phone will be added.` : "This phone already has all of them."} Days you logged here stay as they are.${nPaid ? ` It also has ${plural(nPaid, "price")}; only the ones missing here are added.` : ""}`) : el("p", {}, `This is a Top Drawer ranking with ${nTiers} items. It has no wears in it.`),
     el("div", { className: "acts" }, nTiers ? button(copyLog ? "Add days and use its tiers" : "Use these tiers", () => load(true)) : null, copyLog ? button("Add days, keep my tiers", () => load(false)) : null, button("Cancel", () => sheet.close(), "plain")));
   show();
-};
+}
+
+$("#backup")?.addEventListener("click", openBackup); // just after an update the page itself can still be the old one
 
 /* ---------- notes at the top ---------- */
 const iosTab = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
