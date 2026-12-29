@@ -2,7 +2,7 @@
 import { TIERS, tierOf, place } from "../tiers/logic.js";
 
 export const LOG_KEY = "fynn-wear-v1";
-export const emptyLog = () => ({ v: 1, days: {}, outfits: [], gone: [], paid: {}, before: {}, placed: [], backup: null });
+export const emptyLog = () => ({ v: 1, days: {}, outfits: [], gone: [], paid: {}, before: {}, placed: [], wraps: [], backup: null });
 
 /* ---------- dates: always local YYYY-MM-DD, never UTC ---------- */
 const two = (n) => String(n).padStart(2, "0");
@@ -126,6 +126,7 @@ export function cleanLog(raw, knownIds) {
   out.outfits = (Array.isArray(raw.outfits) ? raw.outfits : []).map((o) => idList(o, known)).filter((o) => o.length);
   out.gone = idList(raw.gone, known);
   out.placed = idList(raw.placed, known);
+  out.wraps = (Array.isArray(raw.wraps) ? [...new Set(raw.wraps)] : []).filter((id) => typeof id === "string" && /^\d{4}(-(\d\d|H[12]|winter|spring|summer|autumn))?$/.test(id));
   for (const [key, ok] of [["paid", okPaid], ["before", okBefore]]) for (const [k, n] of Object.entries(raw[key] ?? {})) if (known.has(Number(k)) && ok(n)) out[key][k] = n;
   if (raw.backup && isKey(raw.backup.day) && Number.isInteger(raw.backup.logged)) out.backup = { day: raw.backup.day, logged: raw.backup.logged, priced: Number.isInteger(raw.backup.priced) ? raw.backup.priced : 0 };
   return out;
@@ -136,7 +137,7 @@ export function backupText(log, tiers) { return JSON.stringify({ app: "worn-in",
 /** Days and prices on this phone always win; the backup only fills in what is missing. */
 export function mergeLog(phone, copy) {
   const used = loggedDays(phone).length || phone.gone.length; // an old copy must not take away what was put back here
-  let out = { ...phone, days: { ...copy.days, ...phone.days }, gone: used ? phone.gone : copy.gone, paid: { ...copy.paid, ...phone.paid }, before: { ...copy.before, ...phone.before }, backup: phone.backup ?? copy.backup };
+  let out = { ...phone, days: { ...copy.days, ...phone.days }, gone: used ? phone.gone : copy.gone, paid: { ...copy.paid, ...phone.paid }, before: { ...copy.before, ...phone.before }, wraps: [...new Set([...phone.wraps, ...copy.wraps])], backup: phone.backup ?? copy.backup };
   for (const o of [...copy.outfits].reverse()) if (!out.outfits.some((x) => sameSet(x, o))) out = { ...out, outfits: [...out.outfits, o] };
   return out;
 }

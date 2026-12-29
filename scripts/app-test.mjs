@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import * as S from "../public/app/store.js";
+import * as W from "../public/app/wrapped.js";
 import * as O from "../public/app/outfit.js";
 import { TAGS } from "../public/app/tags.js";
 import { SEED, ADDED } from "../public/app/seed.js";
@@ -86,6 +87,43 @@ assert(S.backupDue(l));
 assert.equal(S.seasonStart("2027-03-28"), "2026-11-01"); assert.equal(S.seasonStart("2027-01-02"), "2026-11-01"); assert.equal(S.seasonStart("2027-05-09"), "2027-04-01"); assert.equal(S.seasonStart("2027-08-31"), "2027-06-01");
 assert.deepEqual(S.mergeLog(phone, { ...copy, gone: [9] }).gone, [], "an old copy does not remove what was put back");
 assert.deepEqual(S.mergeLog(S.emptyLog(), { ...copy, gone: [9] }).gone, [9]);
+
+// wrapped: periods on their real edges, only when over and with enough in them
+const pid = (d) => W.periodsOf(d).map((p) => p.id);
+assert.deepEqual(pid("2026-12-29"), ["2026-12", "2027-winter", "2026-H2", "2026"]);
+assert.deepEqual(pid("2027-02-28"), ["2027-02", "2027-winter", "2027-H1", "2027"]);
+assert.deepEqual(pid("2027-06-30"), ["2027-06", "2027-summer", "2027-H1", "2027"]);
+const edge = (d, n) => { const p = W.periodsOf(d)[n]; return [p.name, p.from, p.to]; };
+assert.deepEqual(edge("2028-01-05", 1), ["Winter 2027/28", "2027-12-01", "2028-02-29"]);
+assert.deepEqual(edge("2027-11-30", 1), ["Autumn 2027", "2027-09-01", "2027-11-30"]);
+assert.deepEqual(edge("2027-12-31", 2), ["Second half of 2027", "2027-07-01", "2027-12-31"]);
+let y = S.emptyLog();
+for (let n = 0; n < 6; n++) y = S.add(y, S.shift("2027-01-25", n), [4, 82, n < 3 ? 1 : 18]);
+assert.equal(W.ready(y, "2027-02-01").length, 0, "six days are too few");
+y = S.add(y, "2027-01-31", [4, 80, 71]);
+assert.equal(W.ready(y, "2027-01-31").length, 0, "not over yet");
+assert.deepEqual(W.ready(y, "2027-02-01").map((p) => p.id), ["2027-01"]);
+assert.equal(W.running(y, "2027-02-01")[0].opens, "2027-03-01");
+assert.equal(W.unseen({ ...y, wraps: ["2027-01"] }, "2027-02-01").length, 0); assert.equal(W.unseen(y, "2027-06-01").length, 0, "an old one gets no banner");
+let year = S.emptyLog(); for (let d = "2027-01-01"; d <= "2027-12-31"; d = S.shift(d, 1)) year = S.add(year, d, [4]);
+assert.deepEqual(W.ready(year, "2028-01-01").slice(0, 3).map((p) => p.kind), ["year", "half", "month"]);
+assert.equal(W.ready(year, "2028-01-01").length, 12 + 4 + 2 + 1, "the winter that began in December is still running");
+y = S.setCost(S.setCost(y, 4, 5700, 50), 82, 0, 0);
+const jan = W.periodsOf("2027-01-05")[0], g = W.sum(y, met.tiers, ITEMS, TAGS, jan);
+assert.deepEqual([g.days.length, g.all, g.wears, g.different], [7, 31, 21, 6]);
+assert.deepEqual(g.top.map((x) => [x.item.id, x.n]), [[4, 7], [82, 6], [1, 3], [18, 3], [71, 1]]);
+assert.equal(g.winners.length, 4); assert(g.winners.some((x) => x.item.type === "shoes" && x.item.id === 82));
+assert.deepEqual([g.outfit.items.map((i) => i.id).sort((a, b) => a - b), g.outfit.n, g.outfit.pair], [[1, 4, 82], 3, false]);
+assert(g.unworn.length + g.top.filter((x) => ["S", "A"].includes(tierOf(met.tiers, x.item.id))).length === g.loved && !g.unworn.some((i) => TAGS.get(i.id).summer));
+assert.deepEqual([g.value.item.id, g.value.each], [4, 100], "free things do not win");
+assert.equal(W.sum(S.add(y, "2027-02-03", [4]), met.tiers, ITEMS, TAGS, jan).value.each, 100, "later wears leave an old Wrapped alone");
+let alone = S.emptyLog(); for (let n = 0; n < 7; n++) alone = S.add(alone, S.shift("2027-01-01", n), [[1, 18, 20, 23, 33, 44, 45][n], 4, ...(n < 5 ? [82] : [80])]);
+assert.deepEqual([W.sum(alone, tiers, ITEMS, TAGS, jan).outfit.pair, W.sum(alone, tiers, ITEMS, TAGS, jan).outfit.n], [true, 5]);
+assert.equal(W.sum(S.add(S.emptyLog(), "2027-01-01", [4]), tiers, ITEMS, TAGS, jan).outfit, null);
+const seen = { ...y, wraps: ["2027-01", "2027-winter"] };
+assert.deepEqual(S.cleanLog(JSON.parse(S.backupText(seen, tiers)).log, ids), seen);
+assert.deepEqual(S.cleanLog({ days: {}, wraps: ["2027", "x", 3, "2027"] }, ids).wraps, ["2027"]);
+assert.deepEqual(S.mergeLog({ ...S.emptyLog(), wraps: ["2027"] }, seen).wraps, ["2027", "2027-01", "2027-winter"]);
 
 // outfits: every temperature and occasion gives one piece per slot, never an F, never shorts in the cold
 let seed = 7; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
