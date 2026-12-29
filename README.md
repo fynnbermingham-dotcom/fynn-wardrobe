@@ -1,6 +1,6 @@
 # Worn In: rate my clothes, count the wears
 
-A phone-first web app for one wardrobe of 97 photographed items. Live at https://fynnbermingham-dotcom.github.io/fynn-wardrobe/. Plain HTML, CSS and JavaScript: no build tools, packages, accounts or API keys. `public/` is the site.
+A phone-first web app for one wardrobe of 98 photographed items. Live at https://fynnbermingham-dotcom.github.io/fynn-wardrobe/. Plain HTML, CSS and JavaScript: no build tools, packages, accounts or API keys. `public/` is the site.
 
 - **Today:** tap what you have on; every item gets one wear for that day. Fix past days from the week strip or the month, repeat an earlier day or a saved outfit in one tap.
 - **Clothes:** everything you own with its wears as tally stitches, sorted by most, least or longest ago. Add what you paid to see and sort by cost per wear. Backup and restore live at the bottom.
@@ -29,13 +29,13 @@ npm run build  # copies public/ to dist/ (what GitHub Pages deploys on a push to
 
 Everything stays in the browser's `localStorage`:
 
-- `fynn-wear-v1`: `{ v, days: { "YYYY-MM-DD": [itemId, …] }, outfits: [[itemId, …]], gone: [itemId], paid: { itemId: cents }, before: { itemId: wears }, backup }`. `before` is a guess of the wears before the app and only counts for the cost per wear. Counts are always worked out from `days`. Dates are local, and until 04:00 the day before still counts as today.
+- `fynn-wear-v1`: `{ v, days: { "YYYY-MM-DD": [itemId, …] }, outfits: [[itemId, …]], gone: [itemId], placed: [itemId], paid: { itemId: cents }, before: { itemId: wears }, backup }`. `before` is a guess of the wears before the app and only counts for the cost per wear. Counts are always worked out from `days`. Dates are local, and until 04:00 the day before still counts as today.
 - `fynn-tiers-v1`: `{ v, tiers: { S: [itemId, …], … }, updated }`, shared with Top Drawer in the same browser.
 
 An iPhone home-screen app and Safari do not share storage, so the app asks to be installed first. Loading a backup adds missing days and prices and never changes one already logged on the phone.
 
 ## Adding an item
 
-Put a transparent cut-out in `public/tiers/img/<number>.webp` (800 px) and `img/s/<number>.webp` (small), then add a line to `public/tiers/items.js` and one to `public/app/tags.js`, and update the item count in the tests. Never reuse a number: the wear log refers to it.
+Put a transparent cut-out in `public/tiers/img/<number>.webp` (800 px) and `img/s/<number>.webp` (small), then add a line to `public/tiers/items.js` and one to `public/app/tags.js`, give it a first tier under `ADDED` in `public/app/seed.js`, and update the item count in the tests. Never reuse a number: the wear log refers to it.
 
 The earlier Fynn app (React, photo capture and tagging) is in the git history before version 2.0.0, with the on-device models it used.

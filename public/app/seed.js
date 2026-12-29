@@ -7,3 +7,6 @@ export const SEED = {"v": 1, "tiers": {"S": [17, 31, 97, 1, 49, 2, 93, 10, 11, 1
   "D": [54, 55, 57, 60, 28, 84, 86],
   "E": [22, 85],
   "F": [64, 50]}, "updated": "2026-12-29T17:20:21.010Z"};
+
+// Items added later, with the tier henk gave them. Each device puts them there once; after that its own ranking counts.
+export const ADDED = { 98: "A" };

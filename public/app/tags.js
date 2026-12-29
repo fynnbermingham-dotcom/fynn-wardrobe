@@ -12,7 +12,7 @@ const raw = `
 40 1 2 white h; 41 1 2 sky ph; 42 1 3 white h; 43 1 2 beige h;
 71 3 4 brown p; 74 1 2 black; 75 1 3 cream; 76 1 3 navy s; 78 2 3 brown; 79 1 3 taupe;
 47 1 2 navy; 48 1 3 brown; 80 1 2 white s; 81 1 3 white; 82 1 2 blue;
-69 3 2 black; 70 1 2 pink; 73 1 2 beige p; 77 3 3 grey; 83 1 2 white s; 84 1 2 burgundy; 85 1 2 grey s; 87 3 1 black; 88 1 2 blue ph; 89 3 2 navy s; 90 3 2 navy s; 91 3 4 brown; 92 3 2 navy;
+69 3 2 black; 70 1 2 pink; 73 1 2 beige p; 77 3 3 grey; 83 1 2 white s; 84 1 2 burgundy; 85 1 2 grey s; 87 3 1 black; 88 1 2 blue ph; 89 3 2 navy s; 90 3 2 navy s; 91 3 4 brown; 92 3 2 navy; 98 1 2 white;
 50 1 4 red pt; 68 3 3 red p; 72 3 3 brown; 86 3 3 beige p`;
 export const TAGS = new Map(raw.split(";").map((r) => {
   const [id, w, d, c, f = ""] = r.trim().split(/\s+/);

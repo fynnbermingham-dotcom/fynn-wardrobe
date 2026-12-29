@@ -3,7 +3,7 @@ import { TIERS, STORE_KEY, tierOf, place, remove, parse } from "../tiers/logic.j
 import * as S from "./store.js";
 import { OCCASIONS, SLOTS, slotOf, make, reasons } from "./outfit.js";
 import { TAGS } from "./tags.js";
-import { SEED } from "./seed.js";
+import { SEED, ADDED } from "./seed.js";
 
 // Written the way a care label would say it.
 const CARE = {
@@ -48,6 +48,7 @@ function read() {
     const got = text ? parse(text, ids) : null;
     tiers = got && TIERS.some((t) => got.tiers[t].length) ? got : parse(JSON.stringify(SEED), ids);
   } catch { setAside(STORE_KEY); tiers = parse(JSON.stringify(SEED), ids); }
+  ({ log, tiers } = S.arrive(log, tiers, ADDED));
 }
 /** Unreadable data is kept under another name rather than written over. */
 function setAside(key) {
@@ -471,6 +472,7 @@ $("#file").onchange = async (e) => {
     if (raw?.app === "worn-in") copyLog = S.cleanLog(raw.log, ids);
     copyTiers = parse(JSON.stringify(raw.app === "worn-in" ? raw.tiers : raw), ids);
   } catch { return toast("That is not a Worn In backup or a Top Drawer copy"); }
+  if (TIERS.some((t) => copyTiers.tiers[t].length)) copyTiers = S.arrive(copyLog ?? S.emptyLog(), copyTiers, ADDED).tiers; // an older copy does not know the newer items
   const days = copyLog ? S.loggedDays(copyLog) : [], extra = days.filter((d) => !log.days[d]).length;
   const nTiers = TIERS.reduce((s, t) => s + copyTiers.tiers[t].length, 0);
   const nPaid = Object.keys(copyLog?.paid ?? {}).length;
