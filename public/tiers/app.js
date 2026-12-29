@@ -90,7 +90,7 @@ function renderRank() {
       : null;
     const see = el("button", { type: "button", className: "satin see-list", textContent: "See the tier list", onclick: () => view("list") });
     hang.replaceChildren(el("div", { className: "tag done" }, el("span", { className: "hole", ariaHidden: "true" }),
-      el("h2", { textContent: todo ? `${typeName(filter)}: all ranked` : "All 97 ranked" }),
+      el("h2", { textContent: todo ? `${typeName(filter)}: all ranked` : `All ${ITEMS.length} ranked` }),
       el("p", { textContent: todo ? `${ITEMS.length - countRanked(state, ITEMS)} items to go in the rest of your wardrobe.` : "Every item has a tier. You can still move them around in the list." }), go, see));
   }
   const tier = current && tierOf(state, current.id);

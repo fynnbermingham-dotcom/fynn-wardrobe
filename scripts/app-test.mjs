@@ -3,14 +3,20 @@ import { existsSync, readFileSync } from "node:fs";
 import * as S from "../public/app/store.js";
 import * as O from "../public/app/outfit.js";
 import { TAGS } from "../public/app/tags.js";
-import { SEED } from "../public/app/seed.js";
+import { SEED, ADDED } from "../public/app/seed.js";
 import { ITEMS } from "../public/tiers/items.js";
-import { parse, tierOf, countRanked } from "../public/tiers/logic.js";
+import { parse, tierOf, countRanked, place, remove } from "../public/tiers/logic.js";
 
 const ids = ITEMS.map((i) => i.id), by = (id) => ITEMS.find((i) => i.id === id);
 const tiers = parse(JSON.stringify(SEED), ids);
 assert.equal(countRanked(tiers, ITEMS), 97);
-assert.equal(TAGS.size, 97);
+assert.equal(TAGS.size, 98);
+// later items get their first tier once, and never move after that
+const met = S.arrive(S.emptyLog(), tiers, ADDED);
+assert.equal(countRanked(met.tiers, ITEMS), ITEMS.length); assert.equal(tierOf(met.tiers, 98), "A");
+assert.equal(tierOf(S.arrive(met.log, remove(met.tiers, 98), ADDED).tiers, 98), null);
+assert.equal(tierOf(S.arrive(S.emptyLog(), place(tiers, 98, "S"), ADDED).tiers, 98), "S");
+assert.deepEqual(S.cleanLog(JSON.parse(JSON.stringify(met.log)), ids), met.log);
 for (const id of ids) { const t = TAGS.get(id); assert(t && t.w >= 1 && t.w <= 3 && t.d >= 1 && t.d <= 4 && /^[a-z]+$/.test(t.c), `tag ${id}`); }
 
 // dates are local; the small hours belong to the evening before

@@ -1,8 +1,8 @@
 // Everything the app remembers, and the sums on top of it. No page code here, so it can be tested on its own.
-import { TIERS, tierOf } from "../tiers/logic.js";
+import { TIERS, tierOf, place } from "../tiers/logic.js";
 
 export const LOG_KEY = "fynn-wear-v1";
-export const emptyLog = () => ({ v: 1, days: {}, outfits: [], gone: [], paid: {}, before: {}, backup: null });
+export const emptyLog = () => ({ v: 1, days: {}, outfits: [], gone: [], paid: {}, before: {}, placed: [], backup: null });
 
 /* ---------- dates: always local YYYY-MM-DD, never UTC ---------- */
 const two = (n) => String(n).padStart(2, "0");
@@ -109,6 +109,14 @@ export function disagreements(log, tiers, items, tags, day) {
   return { ready: true, have: days.length, loved, workhorses, count: n };
 }
 
+/** Put items that were added to the app later in their first tier, once. A tier someone already chose stays. */
+export function arrive(log, tiers, added) {
+  const fresh = Object.keys(added).map(Number).filter((id) => !log.placed.includes(id));
+  if (!fresh.length) return { log, tiers };
+  for (const id of fresh) if (!tierOf(tiers, id)) tiers = place(tiers, id, added[id]);
+  return { log: { ...log, placed: [...log.placed, ...fresh] }, tiers };
+}
+
 /* ---------- reading, backup and restore ---------- */
 const idList = (x, known) => (Array.isArray(x) ? [...new Set(x)].filter((id) => known.has(id)) : []);
 export function cleanLog(raw, knownIds) {
@@ -117,6 +125,7 @@ export function cleanLog(raw, knownIds) {
   for (const [k, v] of Object.entries(raw.days)) { const list = idList(v, known); if (isKey(k) && list.length) out.days[k] = list; }
   out.outfits = (Array.isArray(raw.outfits) ? raw.outfits : []).map((o) => idList(o, known)).filter((o) => o.length);
   out.gone = idList(raw.gone, known);
+  out.placed = idList(raw.placed, known);
   for (const [key, ok] of [["paid", okPaid], ["before", okBefore]]) for (const [k, n] of Object.entries(raw[key] ?? {})) if (known.has(Number(k)) && ok(n)) out[key][k] = n;
   if (raw.backup && isKey(raw.backup.day) && Number.isInteger(raw.backup.logged)) out.backup = { day: raw.backup.day, logged: raw.backup.logged, priced: Number.isInteger(raw.backup.priced) ? raw.backup.priced : 0 };
   return out;

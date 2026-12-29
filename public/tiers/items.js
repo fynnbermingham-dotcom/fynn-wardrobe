@@ -95,6 +95,7 @@ export const ITEMS = [
   {"id": 90, "type": "hats", "name": "Callaway bobble hat", "note": "Navy", "w": 727, "h": 800},
   {"id": 91, "type": "hats", "name": "Bailey felt hat", "note": "Brown wool", "w": 795, "h": 669},
   {"id": 92, "type": "hats", "name": "Navy ribbed beanie", "note": "Plain navy", "w": 800, "h": 776},
+  {"id": 98, "type": "hats", "name": "Lyle & Scott cap", "note": "Off-white, gold eagle", "w": 639, "h": 800},
   {"id": 50, "type": "scarves", "name": "Red patterned tie", "note": "Rolled up", "w": 207, "h": 184},
   {"id": 68, "type": "scarves", "name": "Lloyd Attree & Smith scarf", "note": "Red, burgundy, grey and white", "w": 371, "h": 767},
   {"id": 72, "type": "scarves", "name": "Mr Marvis scarf", "note": "Brown, cream edge", "w": 429, "h": 800},
