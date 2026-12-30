@@ -11,10 +11,10 @@ import { parse, tierOf, countRanked, place, remove } from "../public/tiers/logic
 const ids = ITEMS.map((i) => i.id), by = (id) => ITEMS.find((i) => i.id === id);
 const tiers = parse(JSON.stringify(SEED), ids);
 assert.equal(countRanked(tiers, ITEMS), 97);
-assert.equal(TAGS.size, 98);
+assert.equal(TAGS.size, 101);
 // later items get their first tier once, and never move after that
 const met = S.arrive(S.emptyLog(), tiers, ADDED);
-assert.equal(countRanked(met.tiers, ITEMS), ITEMS.length); assert.equal(tierOf(met.tiers, 98), "A");
+assert.equal(countRanked(met.tiers, ITEMS), 97 + Object.keys(ADDED).length); assert.equal(tierOf(met.tiers, 98), "A");
 assert.equal(tierOf(S.arrive(met.log, remove(met.tiers, 98), ADDED).tiers, 98), null);
 assert.equal(tierOf(S.arrive(S.emptyLog(), place(tiers, 98, "S"), ADDED).tiers, 98), "S");
 assert.deepEqual(S.cleanLog(JSON.parse(JSON.stringify(met.log)), ids), met.log);
@@ -143,6 +143,9 @@ for (const [occasion] of O.OCCASIONS) for (let temp = -10; temp <= 35; temp++) f
 }
 const ctx = { items: ITEMS, tags: TAGS, tiers, log: { ...S.emptyLog(), gone: [71, 78] }, temp: 0, occasion: "casual" };
 for (let n = 0; n < 20; n++) { const got = O.make(ctx, { keep: [by(93)], random }).items; assert(got.includes(by(93)) && !got.some((i) => [71, 78].includes(i.id))); }
+// the Crocs have holes: only for 18 degrees and up
+const shoesAt = (temp) => O.choices("shoes", { items: ITEMS, tags: TAGS, tiers, log: S.emptyLog(), temp, occasion: "casual" }).list.map((i) => i.id);
+assert(!shoesAt(5).includes(99) && shoesAt(20).includes(99));
 
 // everything the offline copy lists exists
 const sw = readFileSync("public/sw.js", "utf8");

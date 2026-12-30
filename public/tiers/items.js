@@ -1,4 +1,4 @@
-// henk's wardrobe: 97 items. id matches the item number used in the project chat.
+// henk's wardrobe. id matches the item number used in the project chat.
 export const TYPES = [{"id": "tops", "name": "T-shirts & polos"}, {"id": "shirts", "name": "Shirts"}, {"id": "sweats", "name": "Sweatshirts & hoodies"}, {"id": "knits", "name": "Sweaters"}, {"id": "trousers", "name": "Trousers"}, {"id": "shorts", "name": "Shorts"}, {"id": "jackets", "name": "Jackets & coats"}, {"id": "shoes", "name": "Shoes"}, {"id": "hats", "name": "Caps & hats"}, {"id": "scarves", "name": "Scarves & tie"}];
 
 export const ITEMS = [
@@ -6,6 +6,8 @@ export const ITEMS = [
   {"id": 17, "type": "tops", "name": "Replay tee", "note": "White, blue mountain print", "w": 663, "h": 800, "alt": true},
   {"id": 21, "type": "tops", "name": "Patagonia long sleeve", "note": "Dark navy, print on the back", "w": 600, "h": 800, "alt": true},
   {"id": 24, "type": "tops", "name": "Jack Nicklaus polo", "note": "Bright blue sports fabric", "w": 569, "h": 800},
+  {"id": 100, "type": "tops", "name": "White Jack Nicklaus polo", "note": "White sports fabric", "w": 762, "h": 800},
+  {"id": 101, "type": "tops", "name": "Navy Jack Nicklaus polo", "note": "Dark navy sports fabric", "w": 773, "h": 800},
   {"id": 25, "type": "tops", "name": "Massimo Dutti polo", "note": "Charcoal long sleeve, light blue collar", "w": 546, "h": 800},
   {"id": 31, "type": "tops", "name": "Nude Project tee", "note": "Cream, boxy, boats on the back", "w": 753, "h": 800, "alt": true},
   {"id": 32, "type": "tops", "name": "Fred Perry long sleeve", "note": "Cream, black striped collar", "w": 560, "h": 800},
@@ -82,6 +84,7 @@ export const ITEMS = [
   {"id": 80, "type": "shoes", "name": "Kəh-noo sneakers", "note": "White, navy and light grey", "w": 561, "h": 800},
   {"id": 81, "type": "shoes", "name": "Nubikk sneakers", "note": "White, grey and taupe", "w": 525, "h": 800},
   {"id": 82, "type": "shoes", "name": "Faguo blue sneakers", "note": "Bright blue", "w": 524, "h": 800},
+  {"id": 99, "type": "shoes", "name": "Crocs", "note": "Navy, Mario charm", "w": 601, "h": 800},
   {"id": 69, "type": "hats", "name": "NYC beanie", "note": "Black and grey", "w": 489, "h": 491},
   {"id": 70, "type": "hats", "name": "Queen's Club cap", "note": "Pink", "w": 566, "h": 663},
   {"id": 73, "type": "hats", "name": "Houndstooth cap", "note": "Brown, black and cream", "w": 564, "h": 754},

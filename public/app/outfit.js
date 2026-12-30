@@ -24,6 +24,7 @@ function warmEnough(slot, item, tag, t, occasion) {
     case "outer": return occasion === "sport" && tag.sport ? true : t >= 13 ? tag.w === 1 : t >= 10 ? tag.w < 3 : tag.w >= 2;
     case "bottom": return occasion === "smart" ? item.type === "trousers" && (t >= 18 || !tag.summer) : t >= 23 ? tag.w === 1 : item.type === "trousers" && (t >= 18 || !tag.summer);
     case "hat": case "scarf": return tag.w === 3;
+    case "shoes": return t >= 18 || !tag.summer;
     default: return true;
   }
 }
