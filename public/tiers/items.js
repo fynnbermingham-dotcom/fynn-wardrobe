@@ -79,6 +79,7 @@ export const ITEMS = [
   {"id": 76, "type": "jackets", "name": "Glenmuir bodywarmer", "note": "Navy, light grey edges", "w": 586, "h": 800},
   {"id": 78, "type": "jackets", "name": "Suede-look bomber", "note": "Very dark brown", "w": 728, "h": 800},
   {"id": 79, "type": "jackets", "name": "Drykorn overshirt", "note": "Taupe-brown fine corduroy", "w": 800, "h": 797},
+  {"id": 102, "type": "jackets", "name": "The North Face softshell", "note": "Dark blue, hood, mint fleece lining", "w": 670, "h": 800},
   {"id": 47, "type": "shoes", "name": "Faguo navy sneakers", "note": "Navy, white F, red heel", "w": 493, "h": 682},
   {"id": 48, "type": "shoes", "name": "Brown leather-look sneakers", "note": "Brown, white sole", "w": 500, "h": 703},
   {"id": 80, "type": "shoes", "name": "Kəh-noo sneakers", "note": "White, navy and light grey", "w": 561, "h": 800},
