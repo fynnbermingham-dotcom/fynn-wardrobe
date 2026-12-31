@@ -10,7 +10,7 @@ const raw = `
 10 2 2 burgundy pk; 11 2 3 coral; 12 2 2 navy; 13 3 3 black; 16 3 3 sky; 27 3 2 brown p; 29 2 3 beige; 30 2 3 sky; 51 3 3 taupe; 66 2 2 navy; 67 2 3 brown;
 4 2 2 denim; 5 2 3 grey; 6 2 3 taupe; 7 2 3 denim; 8 1 1 navy h; 34 1 1 navy h; 35 1 1 navy h; 36 1 2 white h; 37 1 2 beige h; 38 1 1 black s; 39 2 3 white; 96 2 3 denim;
 40 1 2 white h; 41 1 2 sky ph; 42 1 3 white h; 43 1 2 beige h;
-71 3 4 brown p; 74 1 2 black; 75 1 3 cream; 76 1 3 navy s; 78 2 3 brown; 79 1 3 taupe;
+71 3 4 brown p; 74 1 2 black; 75 1 3 cream; 76 1 3 navy s; 78 2 3 brown; 79 1 3 taupe; 102 2 2 navy s;
 47 1 2 navy; 48 1 3 brown; 80 1 2 white s; 81 1 3 white; 82 1 2 blue; 99 1 1 navy h;
 69 3 2 black; 70 1 2 pink; 73 1 2 beige p; 77 3 3 grey; 83 1 2 white s; 84 1 2 burgundy; 85 1 2 grey s; 87 3 1 black; 88 1 2 blue ph; 89 3 2 navy s; 90 3 2 navy s; 91 3 4 brown; 92 3 2 navy; 98 1 2 white;
 50 1 4 red pt; 68 3 3 red p; 72 3 3 brown; 86 3 3 beige p`;

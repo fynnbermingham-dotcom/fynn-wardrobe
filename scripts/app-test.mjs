@@ -11,7 +11,7 @@ import { parse, tierOf, countRanked, place, remove } from "../public/tiers/logic
 const ids = ITEMS.map((i) => i.id), by = (id) => ITEMS.find((i) => i.id === id);
 const tiers = parse(JSON.stringify(SEED), ids);
 assert.equal(countRanked(tiers, ITEMS), 97);
-assert.equal(TAGS.size, 101);
+assert.equal(TAGS.size, 102);
 // later items get their first tier once, and never move after that
 const met = S.arrive(S.emptyLog(), tiers, ADDED);
 assert.equal(countRanked(met.tiers, ITEMS), 97 + Object.keys(ADDED).length); assert.equal(tierOf(met.tiers, 98), "A");

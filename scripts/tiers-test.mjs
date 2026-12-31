@@ -10,8 +10,8 @@ const items = ITEMS;
 const ids = items.map((i) => i.id);
 
 // wardrobe data
-assert.equal(items.length, 101);
-assert.deepEqual([...ids].sort((a, b) => a - b), Array.from({ length: 101 }, (_, i) => i + 1));
+assert.equal(items.length, 102);
+assert.deepEqual([...ids].sort((a, b) => a - b), Array.from({ length: 102 }, (_, i) => i + 1));
 for (const i of items) {
   assert(TYPES.some((t) => t.id === i.type), i.name);
   for (const f of [`${i.id}`, `s/${i.id}`, ...(i.alt ? [`${i.id}b`] : [])]) assert(existsSync(`public/tiers/img/${f}.webp`), f);
